@@ -1,0 +1,356 @@
+import React, { useState, useRef, useEffect } from "react";
+import { Privacy, useAlerts } from "./Device";
+import {
+  View,
+  Pressable,
+  KeyboardAvoidingView,
+  Platform,
+  useWindowDimensions,
+  BackHandler,
+  AppState,
+  ActivityIndicator,
+} from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import Storage from "@react-native-async-storage/async-storage";
+import { useFonts } from "expo-font";
+import { StatusBar } from "expo-status-bar";
+import { Browse, Detail } from "./Browse";
+import { Account, Receipt } from "./Account";
+import { Checkout } from "./Checkout";
+import { T, B, s, Icon, green, paper, line, clay } from "./ui";
+import { api } from "./store";
+export default function App() {
+  const [fonts, err] = useFonts({
+    Display: require("@expo-google-fonts/cormorant-garamond/600SemiBold/CormorantGaramond_600SemiBold.ttf"),
+    Sans: require("@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf"),
+    Bold: require("@expo-google-fonts/dm-sans/600SemiBold/DMSans_600SemiBold.ttf"),
+  });
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      {fonts || err ? (
+        <Privacy>
+          <Store />
+        </Privacy>
+      ) : (
+        <ActivityIndicator />
+      )}
+    </SafeAreaProvider>
+  );
+}
+function Store() {
+  const [data, setData] = useState(null),
+    [account, setAccount] = useState(null),
+    [bag, setBag] = useState([]),
+    [guest, setGuest] = useState([]),
+    [hi, lang] = useState(false),
+    [screen, page] = useState("Home"),
+    [sku, select] = useState(""),
+    [receipt, show] = useState(null),
+    [query, search] = useState(""),
+    [kind, category] = useState(""),
+    [error, warn] = useState(""),
+    [busy, wait] = useState(false);
+  const lock = useRef(false),
+    prev = useRef("Home"),
+    w = Math.min(560, useWindowDimensions().width);
+  const t = (a, b) => (hi ? b : a),
+    user = account?.user,
+    likes = user ? account.likes : guest,
+    c = data?.settings,
+    products = data?.products || [],
+    p = products.find((x) => x.id === sku);
+  const go = (k) => {
+    warn("");
+    page(k);
+  };
+  const back = () =>
+    go(
+      screen === "Checkout"
+        ? "Bag"
+        : screen === "Detail"
+          ? prev.current
+          : "Home",
+    );
+  const run = async (fn) => {
+    if (lock.current) return;
+    lock.current = true;
+    wait(true);
+    warn("");
+    try {
+      await fn();
+    } catch (e) {
+      warn(e.message || "Check Tailscale and try again");
+    } finally {
+      wait(false);
+      lock.current = false;
+    }
+  };
+  const key = (u) => "bag." + (u?.id || "guest");
+  async function update(a, transfer = false) {
+    if (!account || user?.id !== a.user?.id) {
+      let items =
+        JSON.parse((await Storage.getItem(key(a.user))) || "null") ||
+        a.savedCart ||
+        [];
+      if (transfer && a.user && bag.length) {
+        items = [
+          ...bag,
+          ...items.filter(
+            (x) => !bag.some((y) => x.id === y.id && x.option === y.option),
+          ),
+        ];
+        await Storage.setItem(key(a.user), JSON.stringify(items));
+        await Storage.removeItem(key(null));
+      }
+      setBag(items);
+      show(null);
+      if (account && !transfer) go("Account");
+    }
+    setAccount(a);
+  }
+  const refresh = () =>
+    run(async () => {
+      const d = await api("storefront");
+      if (d.settings.mode !== "demo") {
+        setData(null);
+        throw Error("Private test store required");
+      }
+      await update(await api("member", { action: "session" }));
+      setData(d);
+    });
+  useEffect(() => {
+    Storage.getItem("language").then((x) => lang(x === "hi"));
+    Storage.getItem("saved.guest").then((x) => setGuest(JSON.parse(x || "[]")));
+    refresh();
+  }, []);
+  useEffect(() => {
+    const a = AppState.addEventListener("change", (x) => {
+      if (x === "active") refresh();
+    });
+    const b = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (screen === "Home") return false;
+      if (!busy) back();
+      return true;
+    });
+    return () => {
+      a.remove();
+      b.remove();
+    };
+  });
+  const act = async (action, fields = {}) =>
+    update(
+      await api("member", { ...fields, action }),
+      !user && ["login", "register", "otpFinish"].includes(action),
+    );
+  const toggle = (x) => {
+    let saved = !likes.includes(x.id);
+    if (user)
+      return run(() =>
+        act("wishlist", { accountId: user.id, id: x.id, saved }),
+      );
+    const next = saved ? [...guest, x.id] : guest.filter((id) => id !== x.id);
+    setGuest(next);
+    Storage.setItem("saved.guest", JSON.stringify(next));
+  };
+  function change(items) {
+    setBag(items);
+    Storage.setItem(key(user), JSON.stringify(items));
+    if (user)
+      run(() => api("member", { action: "cart", items, accountId: user.id }));
+  }
+  function adjust(l, n) {
+    const match = (x) => x.id === l.id && x.option === l.option;
+    change(
+      bag.some(match)
+        ? bag
+            .map((x) => (match(x) ? { ...x, qty: x.qty + n } : x))
+            .filter((x) => x.qty > 0)
+        : [...bag, { id: l.id, option: l.option, qty: 1 }],
+    );
+  }
+  const track = (id) =>
+    run(async () => {
+      show({ id, ...(await api("status/" + encodeURIComponent(id))) });
+      go("Receipt");
+    });
+  async function finish(result) {
+    setBag([]);
+    Storage.setItem(key(user), "[]");
+    show({ ...result, status: result.cod ? "cod-due" : "test-paid" });
+    go("Receipt");
+    try {
+      show({ id: result.id, ...(await api("status/" + result.id)) });
+      await update(await api("member", { action: "session" }));
+      setData(await api("storefront"));
+    } catch {
+      warn("Order saved. Refresh for details.");
+    }
+  }
+  useAlerts((event) => {
+    go(event === "stock" ? "Shop" : "Updates");
+    refresh();
+  });
+  const ctx = {
+    products,
+    c,
+    t,
+    hi,
+    w,
+    likes,
+    toggle,
+    open: (x) => {
+      prev.current = screen;
+      select(x.id);
+      go("Detail");
+    },
+    bag,
+    adjust,
+    add: (x, option) => {
+      if (busy) return;
+      adjust({ id: x.id, option }, 1);
+      go("Bag");
+    },
+    query,
+    search,
+    kind,
+    filter: (k, keep) => {
+      category(k);
+      if (!keep) search("");
+      go("Shop");
+    },
+    refresh,
+    refreshing: busy,
+    user,
+    account,
+    act,
+    go,
+    screen,
+    busy,
+    run,
+    finish,
+    track,
+  };
+  const tabs = ["Home", "Shop", "Saved", "Bag", "Account"];
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1, width: w, alignSelf: "center" }}
+      >
+        <View
+          style={[
+            s.between,
+            {
+              paddingHorizontal: 16,
+              minHeight: 58,
+              borderBottomWidth: 1,
+              borderColor: line,
+            },
+          ]}
+        >
+          {!tabs.includes(screen) && (
+            <Pressable accessibilityLabel="Back" hitSlop={10} onPress={back}>
+              <Icon name="Back" />
+            </Pressable>
+          )}
+          <Pressable onPress={() => go("Home")} style={{ flex: 1 }}>
+            <T style={s.heading}>Linen Khadi</T>
+            <T
+              style={{
+                fontSize: 10,
+                lineHeight: 14,
+                letterSpacing: 2,
+                color: clay,
+              }}
+            >
+              BHANDAR · PREVIEW
+            </T>
+          </Pressable>
+          <Pressable
+            hitSlop={8}
+            onPress={() => {
+              lang(!hi);
+              Storage.setItem("language", hi ? "en" : "hi");
+            }}
+          >
+            <T style={s.price}>{t("हिन्दी", "EN")}</T>
+          </Pressable>
+          <Pressable
+            hitSlop={8}
+            style={{ marginLeft: 18 }}
+            accessibilityLabel="Updates"
+            onPress={() => {
+              go("Updates");
+              refresh();
+            }}
+          >
+            <Icon name="Bell" />
+          </Pressable>
+        </View>
+        {!!error && (
+          <Pressable
+            onPress={() => warn("")}
+            style={{ padding: 12, backgroundColor: "#ffe8db" }}
+          >
+            <T>{error} ×</T>
+          </Pressable>
+        )}
+        {!data ? (
+          <View style={s.center}>
+            {busy ? (
+              <ActivityIndicator />
+            ) : (
+              <B onPress={refresh}>Retry connection</B>
+            )}
+          </View>
+        ) : screen === "Detail" && p ? (
+          <Detail ctx={ctx} p={p} />
+        ) : screen === "Receipt" && receipt ? (
+          <Receipt ctx={ctx} o={receipt} />
+        ) : ["Bag", "Checkout"].includes(screen) ? (
+          <Checkout key={key(user)} ctx={ctx} />
+        ) : ["Account", "Updates"].includes(screen) ? (
+          <Account key={screen + key(user)} ctx={ctx} />
+        ) : (
+          <Browse
+            key={screen}
+            ctx={ctx}
+            home={screen === "Home"}
+            saved={screen === "Saved"}
+          />
+        )}
+        <View
+          style={{
+            flexDirection: "row",
+            backgroundColor: green,
+            borderRadius: 18,
+            margin: 6,
+          }}
+        >
+          {tabs.map((k, i) => {
+            const color = k === screen ? "#ffdf9e" : paper;
+            return (
+              <Pressable
+                accessibilityLabel={k}
+                accessibilityRole="button"
+                key={k}
+                style={s.tab}
+                disabled={busy}
+                onPress={() => go(k)}
+              >
+                <Icon name={k} color={color} />
+                <T style={{ fontSize: 12, color }}>
+                  {hi ? ["होम", "खरीदें", "पसंद", "बैग", "खाता"][i] : k}
+                  {i === 3 && bag.length
+                    ? " " + bag.reduce((v, x) => v + x.qty, 0)
+                    : ""}
+                </T>
+              </Pressable>
+            );
+          })}
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

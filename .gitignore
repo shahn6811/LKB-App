@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+build-next/
+web-build/
+dist/
+.expo/
+.expo-shared/
+
+# Logs (covers active.log, add.log, bundle.log, config-check.log, native-install.log, next.log, preview.log, setup.log)
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Generated / temporary files
+config-preview.json
+Scan-with-Expo.png
+
+# Environment & local secrets
+.env
+.env.*
+*.local
+
+# Native / mobile build artifacts (if generated later)
+android/
+ios/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
