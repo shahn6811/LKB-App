@@ -53,6 +53,7 @@ function Store() {
     [busy, wait] = useState(false);
   const lock = useRef(false),
     prev = useRef("Home"),
+    cartQueue = useRef(Promise.resolve()),
     w = Math.min(560, useWindowDimensions().width);
   const t = (a, b) => (hi ? b : a),
     user = account?.user,
@@ -159,8 +160,14 @@ function Store() {
   function change(items) {
     setBag(items);
     Storage.setItem(key(user), JSON.stringify(items));
-    if (user)
-      run(() => api("member", { action: "cart", items, accountId: user.id }));
+    if (user) {
+      const uid = user.id;
+      cartQueue.current = cartQueue.current
+        .then(() =>
+          api("member", { action: "cart", items, accountId: uid }),
+        )
+        .catch(() => {});
+    }
   }
   function adjust(l, n) {
     const match = (x) => x.id === l.id && x.option === l.option;
@@ -174,17 +181,37 @@ function Store() {
   }
   const track = (id) =>
     run(async () => {
-      show({ id, ...(await api("status/" + encodeURIComponent(id))) });
+      const saved = JSON.parse(
+        (await Storage.getItem("pending.order")) || "null",
+      );
+      const headers =
+        saved?.id === id && saved?.requestId
+          ? { "x-checkout-request": saved.requestId }
+          : {};
+      const res = await api(
+        "status/" + encodeURIComponent(id),
+        undefined,
+        headers,
+      );
+      if (saved?.id === id && res.status !== "pending")
+        await Storage.removeItem("pending.order");
+      show({ id, ...res, url: res.paymentUrl || res.url });
       go("Receipt");
     });
   async function finish(result) {
     setBag([]);
     Storage.setItem(key(user), "[]");
+    const isPending = !!(result.url || result.processing);
+    if (isPending && result.requestId)
+      await Storage.setItem(
+        "pending.order",
+        JSON.stringify({ id: result.id, requestId: result.requestId }),
+      );
     show({
       ...result,
       status:
         result.status ||
-        (result.url || result.processing
+        (isPending
           ? "pending"
           : result.cod
             ? c?.mode === "demo"
@@ -200,10 +227,15 @@ function Store() {
       else await require("react-native").Linking.openURL(result.url);
     }
     try {
+      const headers = result.requestId
+        ? { "x-checkout-request": result.requestId }
+        : {};
+      const latest = await api("status/" + result.id, undefined, headers);
+      if (latest.status !== "pending") await Storage.removeItem("pending.order");
       show({
         id: result.id,
-        url: result.url,
-        ...(await api("status/" + result.id)),
+        ...latest,
+        url: latest.paymentUrl || result.url,
       });
       await update(await api("member", { action: "session" }));
       setData(await api("storefront"));
@@ -295,6 +327,9 @@ function Store() {
                   : "BHANDAR · PREVIEW"}
             </T>
           </Pressable>
+          {busy && data && (
+            <ActivityIndicator size="small" style={{ marginRight: 10 }} />
+          )}
           <Pressable
             hitSlop={8}
             onPress={() => {
@@ -333,7 +368,7 @@ function Store() {
             )}
           </View>
         ) : screen === "Detail" && p ? (
-          <Detail ctx={ctx} p={p} />
+          <Detail key={p.id} ctx={ctx} p={p} />
         ) : screen === "Receipt" && receipt ? (
           <Receipt ctx={ctx} o={receipt} />
         ) : ["Bag", "Checkout"].includes(screen) ? (

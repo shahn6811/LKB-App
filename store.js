@@ -3,7 +3,7 @@ export const base =
   Platform.OS === "web"
     ? ""
     : (process.env.EXPO_PUBLIC_STORE_URL || "").replace(/\/+$/, "");
-export async function api(path, data) {
+export async function api(path, data, extraHeaders = {}) {
   if (Platform.OS !== "web" && !base) {
     throw Error("Missing EXPO_PUBLIC_STORE_URL in this build.");
   }
@@ -16,6 +16,7 @@ export async function api(path, data) {
       headers: {
         ...(data ? { "Content-Type": "application/json" } : {}),
         ...(base ? { Origin: base } : {}),
+        ...extraHeaders,
       },
       body: data ? JSON.stringify(data) : undefined,
       signal: controller.signal,
@@ -63,6 +64,8 @@ export const nameOf = (p, hi) =>
 export const status = {
   pending: "Awaiting payment",
   failed: "Payment failed",
+  expired: "Expired",
+  submitting: "Booking shipment",
   delivered: "Delivered",
   "cod-due": "Cash on delivery",
   "cod-review": "COD under review",
@@ -70,8 +73,10 @@ export const status = {
   packed: "Packed",
   shipped: "Shipped",
   cancelled: "Cancelled",
+  refunding: "Refunding",
   refunded: "Refunded",
   "test-refunded": "Refunded",
   "refund-review": "Refund review",
+  "refund-failed": "Refund failed",
   paid: "Paid",
 };

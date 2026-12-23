@@ -386,9 +386,26 @@ export function Detail({ ctx, p }) {
               : t("Notify when available", "उपलब्ध होने पर बताएँ")}
           </B>
         )}
+        {!ctx.user && !inStock(p, opt) && (
+          <T style={s.small}>
+            {t(
+              "Sign in under Account to get restock alerts.",
+              "उपलब्ध होने की सूचना के लिए खाता टैब में लॉगिन करें।",
+            )}
+          </T>
+        )}
         <T style={s.small}>
           {p.stock[p.fabric ? "roll" : opt] || 0}
           {p.fabric ? " m" : ""} {t("in stock", "उपलब्ध")}
+          {!inStock(p, opt, bag)
+            ? " · " +
+              (p.fabric
+                ? t(
+                    `Not enough stock for ${opt} m`,
+                    `${opt} मीटर के लिए पर्याप्त स्टॉक नहीं`,
+                  )
+                : t("Currently sold out", "फिलहाल उपलब्ध नहीं"))
+            : ""}
         </T>
         {[p.description, p.measurements, p.care].filter(Boolean).map((v, i) => (
           <T key={i}>{v}</T>

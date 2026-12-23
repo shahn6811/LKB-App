@@ -128,7 +128,14 @@ export function Checkout({ ctx }) {
                     .join(", ")}
                 </T>
                 {online && !!address.email && <T>{address.email}</T>}
-                <B alt onPress={() => review(false)}>
+                <B
+                  alt
+                  onPress={() => {
+                    review(false);
+                    setAccepted(false);
+                    setRequestId("");
+                  }}
+                >
                   {t("Edit delivery", "पता बदलें")}
                 </B>
                 {eligible && (
@@ -217,6 +224,23 @@ export function Checkout({ ctx }) {
                     onChangeText={(v) => edit({ ...address, [key]: v })}
                   />
                 ))}
+                {!!address.phone &&
+                  address.phone.length === 10 &&
+                  !/^[6-9]\d{9}$/.test(address.phone) && (
+                    <T style={s.small}>
+                      {t(
+                        "Enter a valid 10-digit Indian mobile number.",
+                        "सही 10 अंकों का मोबाइल नंबर डालें।",
+                      )}
+                    </T>
+                  )}
+                {online &&
+                  !!address.email?.trim() &&
+                  !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.email.trim()) && (
+                    <T style={s.small}>
+                      {t("Enter a valid email address.", "सही ईमेल पता डालें।")}
+                    </T>
+                  )}
                 {!!address.pin && address.pin.length === 6 && (
                   <T style={s.small}>
                     {!c.pins.length
@@ -274,15 +298,16 @@ export function Checkout({ ctx }) {
             />
             <B
               alt
-              disabled={busy}
+              disabled={busy || !code.trim()}
               onPress={() =>
-                run(async () =>
+                run(async () => {
+                  const clean = code.trim().toUpperCase();
                   apply({
-                    ...(await api("coupon", { code, subtotal })),
+                    ...(await api("coupon", { code: clean, subtotal })),
                     subtotal,
-                    code,
-                  }),
-                )
+                    code: clean,
+                  });
+                })
               }
             >
               {t("Apply", "लागू करें")}
@@ -308,6 +333,10 @@ export function Checkout({ ctx }) {
             {t("Remove discount", "छूट हटाएँ") + " · −" + money(deal.discount)}
           </B>
         )}
+        <View style={s.between}>
+          <T>{t("Subtotal", "उप-योग")}</T>
+          <T>{money(subtotal)}</T>
+        </View>
         <View style={s.between}>
           <T>{t("Delivery", "डिलीवरी")}</T>
           <T>{money(c.shipping)}</T>
@@ -342,10 +371,12 @@ export function Checkout({ ctx }) {
               );
             if (!confirm) {
               setQuote(current);
-              if (online && !requestId) setRequestId(randomUUID());
+              if (online) setRequestId(randomUUID());
               return review(true);
             }
             run(async () => {
+              const reqId = online ? requestId || randomUUID() : undefined;
+              if (online && !requestId) setRequestId(reqId);
               const result = await api("orders", {
                 name: address.name.trim(),
                 address: address.address.trim(),
@@ -356,7 +387,7 @@ export function Checkout({ ctx }) {
                       email: address.email.trim(),
                       city: address.city.trim(),
                       state: address.state.trim(),
-                      requestId,
+                      requestId: reqId,
                       termsVersion: c.version,
                       acceptTerms: accepted ? "yes" : "no",
                     }
@@ -376,7 +407,7 @@ export function Checkout({ ctx }) {
                 result: cod && eligible ? "cod" : "success",
                 fromCart: true,
               });
-              await finish(result);
+              await finish({ ...result, requestId: reqId });
             });
           }}
         >

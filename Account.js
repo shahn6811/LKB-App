@@ -22,7 +22,12 @@ export function Account({ ctx }) {
   } = ctx;
   const [step, set] = useState(c.features.emailLogin ? "email" : "login"),
     [v, edit] = useState({}),
-    [id, ref] = useState("");
+    [id, ref] = useState(""),
+    [info, setInfo] = useState(""),
+    [addrOpen, setAddrOpen] = useState(false),
+    [addr, setAddr] = useState({}),
+    [verifyStep, setVerifyStep] = useState(""),
+    [delConfirm, setDelConfirm] = useState(false);
   const field = (k, l, opts = {}) => (
     <Field
       key={k}
@@ -35,21 +40,26 @@ export function Account({ ctx }) {
   );
   const mode = (k) => {
     edit({});
+    setInfo("");
     set(k);
   };
   const orders = a?.orders || [];
+  const heading =
+    screen === "Updates"
+      ? t("Order updates", "ऑर्डर अपडेट")
+      : user
+        ? user.email ||
+          (user.username?.startsWith("buyer-")
+            ? t("My account", "मेरा खाता")
+            : user.username)
+        : t("Welcome", "स्वागत है");
   return (
     <ScrollView
       contentContainerStyle={s.section}
       keyboardShouldPersistTaps="handled"
     >
-      <T style={s.title}>
-        {screen === "Updates"
-          ? t("Order updates", "ऑर्डर अपडेट")
-          : user
-            ? user.username
-            : t("Welcome", "स्वागत है")}
-      </T>
+      <T style={s.title}>{heading}</T>
+      {!!info && <T style={s.link}>{info}</T>}
       {!user && screen !== "Updates" && (
         <View style={s.card}>
           {step === "email" || step === "code" ? (
@@ -76,17 +86,18 @@ export function Account({ ctx }) {
                   autoComplete: "one-time-code",
                 })}
               <B
-                disabled={busy}
+                disabled={busy || !v.email?.trim() || (step === "code" && !v.code?.trim())}
                 onPress={() =>
                   run(async () => {
                     if (step === "email") {
                       await api("member", {
                         action: "otpStart",
-                        email: v.email,
+                        email: v.email.trim(),
                         lang: hi ? "hi" : "en",
                       });
                       set("code");
-                    } else await act("otpFinish", v);
+                      setInfo(t("Code sent. Check your email.", "कोड भेजा गया।"));
+                    } else await act("otpFinish", { ...v, email: v.email.trim() });
                   })
                 }
               >
@@ -95,12 +106,100 @@ export function Account({ ctx }) {
                   : t("Verify and sign in", "लॉगिन करें")}
               </B>
               {step === "code" && (
-                <B alt onPress={() => mode("email")}>
-                  {t("Change email", "ईमेल बदलें")}
-                </B>
+                <>
+                  <B
+                    alt
+                    disabled={busy}
+                    onPress={() =>
+                      run(async () => {
+                        await api("member", {
+                          action: "otpStart",
+                          email: v.email.trim(),
+                          lang: hi ? "hi" : "en",
+                        });
+                        setInfo(t("New code sent.", "नया कोड भेजा गया।"));
+                      })
+                    }
+                  >
+                    {t("Resend code", "कोड फिर भेजें")}
+                  </B>
+                  <B alt onPress={() => mode("email")}>
+                    {t("Change email", "ईमेल बदलें")}
+                  </B>
+                </>
               )}
               <B alt onPress={() => mode("login")}>
                 {t("Use password", "पासवर्ड से लॉगिन")}
+              </B>
+            </>
+          ) : step === "reset" || step === "resetCode" ? (
+            <>
+              <T style={s.heading}>
+                {t("Reset password", "पासवर्ड रीसेट")}
+              </T>
+              {field("username", t("Username", "उपयोगकर्ता नाम"), {
+                editable: step !== "resetCode",
+              })}
+              {field("email", t("Verified email", "सत्यापित ईमेल"), {
+                keyboardType: "email-address",
+                editable: step !== "resetCode",
+              })}
+              {step === "resetCode" && (
+                <>
+                  {field("code", t("8-digit code", "8 अंकों का कोड"), {
+                    keyboardType: "number-pad",
+                    maxLength: 8,
+                  })}
+                  {field(
+                    "password",
+                    t("New password · 12+ characters", "नया पासवर्ड · 12+ अक्षर"),
+                    { secureTextEntry: true },
+                  )}
+                </>
+              )}
+              <B
+                disabled={busy}
+                onPress={() =>
+                  run(async () => {
+                    if (step === "reset") {
+                      await api("member", {
+                        action: "resetStart",
+                        username: v.username,
+                        email: v.email,
+                        lang: hi ? "hi" : "en",
+                      });
+                      set("resetCode");
+                      setInfo(
+                        t(
+                          "If the account and email match, a code was sent.",
+                          "यदि विवरण सही है तो कोड भेजा गया।",
+                        ),
+                      );
+                    } else {
+                      await api("member", {
+                        action: "resetFinish",
+                        username: v.username,
+                        email: v.email,
+                        code: v.code,
+                        password: v.password,
+                      });
+                      mode("login");
+                      setInfo(
+                        t(
+                          "Password updated. Sign in with your new password.",
+                          "पासवर्ड बदल गया। अब लॉगिन करें।",
+                        ),
+                      );
+                    }
+                  })
+                }
+              >
+                {step === "reset"
+                  ? t("Send reset code", "रीसेट कोड भेजें")
+                  : t("Update password", "पासवर्ड बदलें")}
+              </B>
+              <B alt onPress={() => mode("login")}>
+                {t("Back to sign in", "वापस लॉगिन")}
               </B>
             </>
           ) : (
@@ -111,11 +210,19 @@ export function Account({ ctx }) {
                 t("Password · 12+ characters", "पासवर्ड · 12 अक्षर"),
                 { secureTextEntry: true },
               )}
-              {step === "register" &&
-                field(
-                  "referral",
-                  t("Referral username (optional)", "रेफरल नाम (वैकल्पिक)"),
-                )}
+              {step === "register" && (
+                <>
+                  {field(
+                    "again",
+                    t("Confirm password", "पासवर्ड दोहराएँ"),
+                    { secureTextEntry: true },
+                  )}
+                  {field(
+                    "referral",
+                    t("Referral username (optional)", "रेफरल नाम (वैकल्पिक)"),
+                  )}
+                </>
+              )}
               <QuickLogin
                 run={run}
                 login={(x) => act("login", x)}
@@ -123,9 +230,19 @@ export function Account({ ctx }) {
                 setSave={setSave}
               />
               <B
-                disabled={busy}
+                disabled={
+                  busy ||
+                  !v.username?.trim() ||
+                  !v.password ||
+                  (step === "register" && v.password !== v.again)
+                }
                 onPress={() =>
                   run(async () => {
+                    if (
+                      step === "register" &&
+                      (v.password.length < 12 || v.password.length > 128)
+                    )
+                      throw Error("Use a password of 12 to 128 characters.");
                     await act(step, v);
                     if (saveLogin)
                       await remember({
@@ -139,6 +256,13 @@ export function Account({ ctx }) {
                   ? t("Create account", "खाता बनाएँ")
                   : t("Sign in", "लॉगिन")}
               </B>
+              {step === "register" &&
+                !!v.again &&
+                v.password !== v.again && (
+                  <T style={s.small}>
+                    {t("Passwords do not match.", "पासवर्ड मेल नहीं खाते।")}
+                  </T>
+                )}
               <B
                 alt
                 onPress={() => mode(step === "register" ? "login" : "register")}
@@ -147,6 +271,11 @@ export function Account({ ctx }) {
                   ? t("Use existing account", "लॉगिन")
                   : t("Create account", "खाता बनाएँ")}
               </B>
+              {step === "login" && (
+                <B alt onPress={() => mode("reset")}>
+                  {t("Forgot password?", "पासवर्ड भूल गए?")}
+                </B>
+              )}
               {c.features.emailLogin && (
                 <B alt onPress={() => mode("email")}>
                   {t("Use email code", "ईमेल कोड")}
@@ -194,6 +323,123 @@ export function Account({ ctx }) {
           >
             {t("Sign out", "लॉग आउट")}
           </B>
+          {!user.email && screen === "Account" && (
+            <>
+              {verifyStep ? (
+                <>
+                  {field("email", t("Email to verify", "ईमेल सत्यापित करें"), {
+                    keyboardType: "email-address",
+                    editable: verifyStep === "start",
+                  })}
+                  {verifyStep === "start" ? (
+                    field(
+                      "password",
+                      t("Account password", "खाते का पासवर्ड"),
+                      { secureTextEntry: true },
+                    )
+                  ) : (
+                    field("code", t("8-digit code", "8 अंकों का कोड"), {
+                      keyboardType: "number-pad",
+                      maxLength: 8,
+                    })
+                  )}
+                  <B
+                    disabled={busy}
+                    onPress={() =>
+                      run(async () => {
+                        if (verifyStep === "start") {
+                          await api("member", {
+                            action: "verifyStart",
+                            email: v.email,
+                            password: v.password,
+                            lang: hi ? "hi" : "en",
+                          });
+                          setVerifyStep("code");
+                        } else {
+                          await api("member", {
+                            action: "verifyFinish",
+                            email: v.email,
+                            code: v.code,
+                          });
+                          setVerifyStep("");
+                          edit({});
+                          await act("session");
+                        }
+                      })
+                    }
+                  >
+                    {verifyStep === "start"
+                      ? t("Send verification code", "कोड भेजें")
+                      : t("Confirm email", "ईमेल पक्का करें")}
+                  </B>
+                </>
+              ) : (
+                <B alt onPress={() => setVerifyStep("start")}>
+                  {t("Verify email (needed for COD)", "ईमेल सत्यापित करें")}
+                </B>
+              )}
+            </>
+          )}
+        </View>
+      )}
+      {user && screen === "Account" && (
+        <View style={s.card}>
+          <T style={s.heading}>{t("Saved addresses", "सहेजे गए पते")}</T>
+          {(a?.addresses || []).map((ad) => (
+            <View key={ad.id} style={s.between}>
+              <T style={{ flex: 1 }}>
+                {ad.name} · {[ad.address, ad.city, ad.pin].filter(Boolean).join(", ")}
+              </T>
+              <B
+                alt
+                disabled={busy}
+                onPress={() =>
+                  run(() => act("removeAddress", { id: ad.id }))
+                }
+              >
+                {t("Remove", "हटाएँ")}
+              </B>
+            </View>
+          ))}
+          {addrOpen ? (
+            <>
+              {[
+                ["name", t("Full name", "नाम")],
+                ["phone", t("Mobile number", "मोबाइल नंबर")],
+                ["address", t("Street address", "पता")],
+                ["city", t("City", "शहर")],
+                ["state", t("State", "राज्य")],
+                ["pin", t("PIN code", "पिन कोड")],
+              ].map(([k, l]) => (
+                <Field
+                  key={k}
+                  title={l}
+                  value={addr[k] || ""}
+                  maxLength={k === "pin" ? 6 : k === "phone" ? 10 : 150}
+                  keyboardType={
+                    ["pin", "phone"].includes(k) ? "number-pad" : "default"
+                  }
+                  onChangeText={(x) => setAddr({ ...addr, [k]: x })}
+                />
+              ))}
+              <B
+                disabled={busy}
+                onPress={() =>
+                  run(async () => {
+                    await act("address", addr);
+                    setAddr({});
+                    setAddrOpen(false);
+                  })
+                }
+              >
+                {t("Save address", "पता सहेजें")}
+              </B>
+            </>
+          ) : (
+            <B alt onPress={() => setAddrOpen(true)}>
+              {t("Add address", "पता जोड़ें")}
+            </B>
+          )}
         </View>
       )}
       {user && (
@@ -240,6 +486,39 @@ export function Account({ ctx }) {
         </B>
       </View>
       {user && screen === "Account" && <Device run={run} hi={hi} />}
+      {user && screen === "Account" && (
+        <View style={s.card}>
+          {delConfirm ? (
+            <>
+              <T style={s.small}>
+                {t(
+                  "This permanently removes your profile, saved bag, addresses and wishlist.",
+                  "यह आपकी प्रोफ़ाइल, सहेजा गया बैग, पते और पसंदीदा स्थायी रूप से हटा देगा।",
+                )}
+              </T>
+              <B
+                disabled={busy}
+                onPress={() =>
+                  run(async () => {
+                    await act("deleteAccount", { confirm: true });
+                    await forget();
+                    setDelConfirm(false);
+                  })
+                }
+              >
+                {t("Confirm delete account", "खाता हटाने की पुष्टि करें")}
+              </B>
+              <B alt onPress={() => setDelConfirm(false)}>
+                {t("Cancel", "रद्द करें")}
+              </B>
+            </>
+          ) : (
+            <B alt onPress={() => setDelConfirm(true)}>
+              {t("Delete account", "खाता हटाएँ")}
+            </B>
+          )}
+        </View>
+      )}
       <T style={s.heading}>{t("Visit our shop", "हमारी दुकान")}</T>
       <T>{c.location}</T>
       {[
@@ -303,14 +582,15 @@ export function Receipt({ ctx, o }) {
           </T>
         )}
       </View>
-      {o.status === "pending" && !!o.url && (
+      {o.status === "pending" && !!(o.url || o.paymentUrl) && (
         <B
           onPress={() =>
-            run(() =>
-              Platform.OS === "web"
-                ? window.open(o.url, "_blank")
-                : Linking.openURL(o.url),
-            )
+            run(() => {
+              const target = o.url || o.paymentUrl;
+              return Platform.OS === "web"
+                ? window.open(target, "_blank")
+                : Linking.openURL(target);
+            })
           }
         >
           {t("Complete payment", "भुगतान पूरा करें")}
