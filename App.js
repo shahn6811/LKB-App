@@ -180,7 +180,7 @@ function Store() {
   const act = async (action, fields = {}) =>
     update(
       await api("member", { ...fields, action }),
-      !user && ["login", "register", "otpFinish"].includes(action),
+      !user && ["login", "register", "otpFinish", "phoneOtpFinish"].includes(action),
     );
   const toggle = (x) => {
     let saved = !likes.includes(x.id);

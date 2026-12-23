@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { View, ScrollView, Linking, Switch, Platform } from "react-native";
 import { B, T, Badge, EmptyState, statusTone, s, Field, green, clay } from "./ui";
 import { api, money, status } from "./store";
@@ -20,14 +20,29 @@ export function Account({ ctx }) {
     refresh,
     refreshing,
   } = ctx;
-  const [step, set] = useState(c.features.emailLogin ? "email" : "login"),
+  const defaultStep =
+    c.phoneLoginReady && c.mode !== "demo"
+      ? "phone"
+      : c.features.emailLogin
+        ? "email"
+        : c.phoneLoginReady
+          ? "phone"
+          : "login";
+  const [step, set] = useState(defaultStep),
     [v, edit] = useState({}),
+    [profileName, setProfileName] = useState(""),
+    [cooldown, setCooldown] = useState(0),
     [id, ref] = useState(""),
     [info, setInfo] = useState(""),
     [addrOpen, setAddrOpen] = useState(false),
     [addr, setAddr] = useState({}),
     [verifyStep, setVerifyStep] = useState(""),
     [delConfirm, setDelConfirm] = useState(false);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
   const field = (k, l, opts = {}) => (
     <Field
       key={k}
@@ -41,6 +56,7 @@ export function Account({ ctx }) {
   const mode = (k) => {
     edit({});
     setInfo("");
+    setCooldown(0);
     set(k);
   };
   const orders = a?.orders || [];
@@ -48,10 +64,13 @@ export function Account({ ctx }) {
     screen === "Updates"
       ? t("Order updates", "ऑर्डर अपडेट")
       : user
-        ? user.email ||
-          (user.username?.startsWith("buyer-")
-            ? t("My account", "मेरा खाता")
-            : user.username)
+        ? user.name ||
+          user.email ||
+          (user.phone
+            ? "+91 " + user.phone
+            : user.username?.startsWith("buyer-")
+              ? t("My account", "मेरा खाता")
+              : user.username)
         : t("Welcome", "स्वागत है");
   return (
     <ScrollView
@@ -62,72 +81,212 @@ export function Account({ ctx }) {
       {!!info && <T style={s.link}>{info}</T>}
       {!user && screen !== "Updates" && (
         <View style={s.card}>
-          {step === "email" || step === "code" ? (
+          {["phone", "phoneCode", "email", "code"].includes(step) ? (
             <>
-              <T>
-                {c.mode === "demo"
-                  ? t(
-                      "One email for sign-in and signup. Codes appear in the private test mailbox on Windows.",
-                      "ईमेल से लॉगिन या नया खाता। कोड Windows के निजी मेलबॉक्स में मिलेगा।",
-                    )
-                  : t(
-                      "Enter your email to receive a 6-digit sign-in code.",
-                      "6 अंकों का लॉगिन कोड पाने के लिए ईमेल दर्ज करें।",
-                    )}
-              </T>
-              {field("email", t("Email address", "ईमेल"), {
-                keyboardType: "email-address",
-                autoComplete: "email",
-                textContentType: "emailAddress",
-                editable: step !== "code",
-              })}
-              {step === "code" &&
-                field("code", t("6-digit code", "6 अंकों का कोड"), {
-                  keyboardType: "number-pad",
-                  maxLength: 6,
-                  autoComplete: "one-time-code",
-                })}
-              <B
-                disabled={busy || !v.email?.trim() || (step === "code" && !v.code?.trim())}
-                onPress={() =>
-                  run(async () => {
-                    if (step === "email") {
-                      await api("member", {
-                        action: "otpStart",
-                        email: v.email.trim(),
-                        lang: hi ? "hi" : "en",
-                      });
-                      set("code");
-                      setInfo(t("Code sent. Check your email.", "कोड भेजा गया।"));
-                    } else await act("otpFinish", { ...v, email: v.email.trim() });
-                  })
-                }
-              >
-                {step === "email"
-                  ? t("Continue with email", "कोड भेजें")
-                  : t("Verify and sign in", "लॉगिन करें")}
-              </B>
-              {step === "code" && (
-                <>
+              {c.phoneLoginReady && c.features.emailLogin && (
+                <View style={s.row}>
                   <B
-                    alt
-                    disabled={busy}
+                    style={{ flex: 1, minHeight: 42 }}
+                    selected={step === "phone" || step === "phoneCode"}
+                    alt={!(step === "phone" || step === "phoneCode")}
+                    onPress={() => mode("phone")}
+                  >
+                    {t("Mobile (+91)", "मोबाइल (+91)")}
+                  </B>
+                  <B
+                    style={{ flex: 1, minHeight: 42 }}
+                    selected={step === "email" || step === "code"}
+                    alt={!(step === "email" || step === "code")}
+                    onPress={() => mode("email")}
+                  >
+                    {t("Email", "ईमेल")}
+                  </B>
+                </View>
+              )}
+              {step === "phone" || step === "phoneCode" ? (
+                <>
+                  <T>
+                    {c.mode === "demo"
+                      ? t(
+                          "Sign in or create an account with your 10-digit mobile number. Demo OTPs appear in the private test mailbox.",
+                          "10 अंकों के मोबाइल नंबर से लॉगिन करें। डेमो कोड निजी मेलबॉक्स में मिलेगा।",
+                        )
+                      : t(
+                          "Enter your 10-digit mobile number to receive a 6-digit OTP.",
+                          "6 अंकों का OTP पाने के लिए 10 अंकों का मोबाइल नंबर डालें।",
+                        )}
+                  </T>
+                  {field("phone", t("Mobile number (+91)", "मोबाइल नंबर (+91)"), {
+                    keyboardType: "number-pad",
+                    maxLength: 10,
+                    autoComplete: "tel",
+                    textContentType: "telephoneNumber",
+                    editable: step !== "phoneCode",
+                  })}
+                  {step === "phoneCode" &&
+                    field("code", t("6-digit code", "6 अंकों का कोड"), {
+                      keyboardType: "number-pad",
+                      maxLength: 6,
+                      autoComplete: "one-time-code",
+                      textContentType: "oneTimeCode",
+                    })}
+                  <B
+                    disabled={
+                      busy ||
+                      !/^[6-9]\d{9}$/.test((v.phone || "").trim()) ||
+                      (step === "phoneCode" && (v.code || "").trim().length < 6)
+                    }
                     onPress={() =>
                       run(async () => {
-                        await api("member", {
-                          action: "otpStart",
-                          email: v.email.trim(),
-                          lang: hi ? "hi" : "en",
-                        });
-                        setInfo(t("New code sent.", "नया कोड भेजा गया।"));
+                        const phone = (v.phone || "").trim();
+                        if (step === "phone") {
+                          await api("member", {
+                            action: "phoneOtpStart",
+                            phone,
+                            lang: hi ? "hi" : "en",
+                          });
+                          set("phoneCode");
+                          setCooldown(30);
+                          setInfo(
+                            c.mode === "demo"
+                              ? t(
+                                  "Demo OTP saved to private mailbox.",
+                                  "डेमो OTP निजी मेलबॉक्स में भेजा गया।",
+                                )
+                              : t(
+                                  "OTP sent to +91 " + phone + ".",
+                                  "+91 " + phone + " पर OTP भेजा गया।",
+                                ),
+                          );
+                        } else {
+                          await act("phoneOtpFinish", {
+                            phone,
+                            code: (v.code || "").trim(),
+                          });
+                        }
                       })
                     }
                   >
-                    {t("Resend code", "कोड फिर भेजें")}
+                    {step === "phone"
+                      ? t("Send OTP", "OTP भेजें")
+                      : t("Verify and sign in", "लॉगिन करें")}
                   </B>
-                  <B alt onPress={() => mode("email")}>
-                    {t("Change email", "ईमेल बदलें")}
+                  {step === "phoneCode" && (
+                    <>
+                      <B
+                        alt
+                        disabled={busy || cooldown > 0}
+                        onPress={() =>
+                          run(async () => {
+                            await api("member", {
+                              action: "phoneOtpStart",
+                              phone: (v.phone || "").trim(),
+                              lang: hi ? "hi" : "en",
+                            });
+                            setCooldown(30);
+                            setInfo(t("New OTP sent.", "नया OTP भेजा गया।"));
+                          })
+                        }
+                      >
+                        {cooldown > 0
+                          ? t(
+                              "Resend code in " + cooldown + "s",
+                              cooldown + " सेकंड में फिर भेजें",
+                            )
+                          : t("Resend code", "कोड फिर भेजें")}
+                      </B>
+                      <B alt onPress={() => mode("phone")}>
+                        {t("Change number", "नंबर बदलें")}
+                      </B>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <T>
+                    {c.mode === "demo"
+                      ? t(
+                          "One email for sign-in and signup. Codes appear in the private test mailbox on Windows.",
+                          "ईमेल से लॉगिन या नया खाता। कोड Windows के निजी मेलबॉक्स में मिलेगा।",
+                        )
+                      : t(
+                          "Enter your email to receive a 6-digit sign-in code.",
+                          "6 अंकों का लॉगिन कोड पाने के लिए ईमेल दर्ज करें।",
+                        )}
+                  </T>
+                  {field("email", t("Email address", "ईमेल"), {
+                    keyboardType: "email-address",
+                    autoComplete: "email",
+                    textContentType: "emailAddress",
+                    editable: step !== "code",
+                  })}
+                  {step === "code" &&
+                    field("code", t("6-digit code", "6 अंकों का कोड"), {
+                      keyboardType: "number-pad",
+                      maxLength: 6,
+                      autoComplete: "one-time-code",
+                      textContentType: "oneTimeCode",
+                    })}
+                  <B
+                    disabled={
+                      busy ||
+                      !v.email?.trim() ||
+                      (step === "code" && !v.code?.trim())
+                    }
+                    onPress={() =>
+                      run(async () => {
+                        if (step === "email") {
+                          await api("member", {
+                            action: "otpStart",
+                            email: v.email.trim(),
+                            lang: hi ? "hi" : "en",
+                          });
+                          set("code");
+                          setCooldown(30);
+                          setInfo(
+                            t("Code sent. Check your email.", "कोड भेजा गया।"),
+                          );
+                        } else
+                          await act("otpFinish", {
+                            ...v,
+                            email: v.email.trim(),
+                          });
+                      })
+                    }
+                  >
+                    {step === "email"
+                      ? t("Continue with email", "कोड भेजें")
+                      : t("Verify and sign in", "लॉगिन करें")}
                   </B>
+                  {step === "code" && (
+                    <>
+                      <B
+                        alt
+                        disabled={busy || cooldown > 0}
+                        onPress={() =>
+                          run(async () => {
+                            await api("member", {
+                              action: "otpStart",
+                              email: v.email.trim(),
+                              lang: hi ? "hi" : "en",
+                            });
+                            setCooldown(30);
+                            setInfo(t("New code sent.", "नया कोड भेजा गया।"));
+                          })
+                        }
+                      >
+                        {cooldown > 0
+                          ? t(
+                              "Resend code in " + cooldown + "s",
+                              cooldown + " सेकंड में फिर भेजें",
+                            )
+                          : t("Resend code", "कोड फिर भेजें")}
+                      </B>
+                      <B alt onPress={() => mode("email")}>
+                        {t("Change email", "ईमेल बदलें")}
+                      </B>
+                    </>
+                  )}
                 </>
               )}
               <B alt onPress={() => mode("login")}>
@@ -287,6 +446,11 @@ export function Account({ ctx }) {
                   {t("Forgot password?", "पासवर्ड भूल गए?")}
                 </B>
               )}
+              {c.phoneLoginReady && (
+                <B alt onPress={() => mode("phone")}>
+                  {t("Use mobile OTP", "मोबाइल OTP")}
+                </B>
+              )}
               {c.features.emailLogin && (
                 <B alt onPress={() => mode("email")}>
                   {t("Use email code", "ईमेल कोड")}
@@ -296,10 +460,53 @@ export function Account({ ctx }) {
           )}
         </View>
       )}
+      {user && !user.name && screen === "Account" && (
+        <View style={s.card}>
+          <T style={s.heading}>
+            {t("What should we call you?", "आपका नाम क्या है?")}
+          </T>
+          <T style={s.small}>
+            {t(
+              "Add your name once to speed up checkout and store pickup.",
+              "चेकआउट और दुकान पिकअप आसान बनाने के लिए अपना नाम जोड़ें।",
+            )}
+          </T>
+          <Field
+            title={t("Full name", "पूरा नाम")}
+            value={profileName}
+            maxLength={80}
+            autoComplete="name"
+            textContentType="name"
+            onChangeText={setProfileName}
+          />
+          <B
+            disabled={busy || !profileName.trim()}
+            onPress={() =>
+              run(async () => {
+                await act("profile", {
+                  accountId: user.id,
+                  name: profileName.trim(),
+                });
+                setProfileName("");
+                setInfo(t("Name saved.", "नाम सहेजा गया।"));
+              })
+            }
+          >
+            {t("Save name", "नाम सहेजें")}
+          </B>
+        </View>
+      )}
       {user && screen !== "Updates" && (
         <View style={s.card}>
           <T>
-            {user.email || user.username} · {a.points} {t("points", "अंक")}
+            {[
+              user.phone ? "+91 " + user.phone : "",
+              user.email,
+              !user.phone && !user.email ? user.username : "",
+              a.points + " " + t("points", "अंक"),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </T>
           {!!user.email && (
             <View style={s.between}>
@@ -328,7 +535,7 @@ export function Account({ ctx }) {
               run(async () => {
                 await act("logout", { device: await device() });
                 await forget();
-                mode(c.features.emailLogin ? "email" : "login");
+                mode(defaultStep);
               })
             }
           >
@@ -386,7 +593,9 @@ export function Account({ ctx }) {
                 </>
               ) : (
                 <B alt onPress={() => setVerifyStep("start")}>
-                  {t("Verify email (needed for COD)", "ईमेल सत्यापित करें")}
+                  {user.phone
+                    ? t("Verify email (optional)", "ईमेल सत्यापित करें")
+                    : t("Verify email (needed for COD)", "ईमेल सत्यापित करें")}
                 </B>
               )}
             </>

@@ -20,6 +20,8 @@ export function Checkout({ ctx }) {
     finish,
   } = ctx;
   const [address, edit] = useState(() => ({
+      name: user?.name || "",
+      phone: user?.phone || "",
       email: user?.email || "",
     })),
     [cod, select] = useState(false),
@@ -75,7 +77,7 @@ export function Checkout({ ctx }) {
       (pickup ||
         !c.fulfilment.pins.length ||
         c.fulfilment.pins.includes(address.pin)) &&
-      (!online || !!user?.email);
+      (!online || !!user?.email || !!user?.phone);
   const ready =
     address.name?.trim() &&
     /^[6-9]\d{9}$/.test(address.phone) &&
