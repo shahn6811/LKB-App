@@ -292,6 +292,19 @@ export function Receipt({ ctx, o }) {
           {t("No real payment or shipment.", "कोई असली भुगतान या डिलीवरी नहीं।")}
         </T>
       </View>
+      {o.status === "pending" && !!o.url && (
+        <B
+          onPress={() =>
+            run(() =>
+              Platform.OS === "web"
+                ? window.open(o.url, "_blank")
+                : Linking.openURL(o.url),
+            )
+          }
+        >
+          {t("Complete payment", "भुगतान पूरा करें")}
+        </B>
+      )}
       <B alt onPress={() => track(o.id)}>
         {t("Refresh status", "स्थिति देखें")}
       </B>

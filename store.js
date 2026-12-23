@@ -61,6 +61,8 @@ export const nameOf = (p, hi) =>
         : "White linen fabric"
       : p.name;
 export const status = {
+  pending: "Awaiting payment",
+  failed: "Payment failed",
   delivered: "Delivered",
   "cod-due": "Cash on delivery",
   "cod-review": "COD under review",

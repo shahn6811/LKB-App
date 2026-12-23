@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { View, Image, ScrollView, Pressable } from "react-native";
-import { T, B, Field, s, clay } from "./ui";
+import { View, Image, ScrollView } from "react-native";
+import { randomUUID } from "expo-crypto";
+import { T, B, Field, s } from "./ui";
 import { money, base, units, inStock, nameOf, api } from "./store";
 export function Checkout({ ctx }) {
   const {
@@ -18,10 +19,14 @@ export function Checkout({ ctx }) {
     run,
     finish,
   } = ctx;
-  const [address, edit] = useState({}),
+  const [address, edit] = useState(() => ({
+      email: user?.email || "",
+    })),
     [cod, select] = useState(false),
     [quote, setQuote] = useState(""),
     [confirm, review] = useState(false),
+    [accepted, setAccepted] = useState(false),
+    [requestId, setRequestId] = useState(""),
     [offer, apply] = useState(null),
     [code, enter] = useState("");
   const lines = bag.map((l) => ({
@@ -57,17 +62,23 @@ export function Checkout({ ctx }) {
     lines.map((l) => [l.id, l.option, l.qty, l.p?.price]),
     total,
   ]);
-  const delivery = screen === "Checkout",
+  const online = c.mode !== "demo",
+    delivery = screen === "Checkout",
     eligible =
       c.fulfilment.limit >= total &&
       c.fulfilment.limit > 0 &&
-      (!c.fulfilment.pins.length || c.fulfilment.pins.includes(address.pin));
+      (!c.fulfilment.pins.length || c.fulfilment.pins.includes(address.pin)) &&
+      (!online || !!user?.email);
   const ready =
     address.name?.trim() &&
     address.address?.trim() &&
     /^[6-9]\d{9}$/.test(address.phone) &&
     /^[1-9]\d{5}$/.test(address.pin) &&
-    (!c.pins.length || c.pins.includes(address.pin));
+    (!c.pins.length || c.pins.includes(address.pin)) &&
+    (!online ||
+      (address.city?.trim() &&
+        address.state?.trim() &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.email?.trim() || "")));
   if (!bag.length)
     return (
       <View style={s.center}>
@@ -91,10 +102,20 @@ export function Checkout({ ctx }) {
         {delivery && (
           <View style={s.card}>
             <T style={s.link}>
-              {t(
-                "Use fictional details. No payment or shipment.",
-                "काल्पनिक जानकारी दें। भुगतान या डिलीवरी नहीं होगी।",
-              )}
+              {online
+                ? c.mode === "test"
+                  ? t(
+                      "Test payment mode · Use Razorpay test details.",
+                      "टेस्ट भुगतान मोड · परीक्षण विवरण का उपयोग करें।",
+                    )
+                  : t(
+                      "Review your delivery details before payment.",
+                      "भुगतान से पहले डिलीवरी विवरण जाँचें।",
+                    )
+                : t(
+                    "Use fictional details. No payment or shipment.",
+                    "काल्पनिक जानकारी दें। भुगतान या डिलीवरी नहीं होगी।",
+                  )}
             </T>
             {confirm ? (
               <>
@@ -102,8 +123,11 @@ export function Checkout({ ctx }) {
                   {address.name} · {address.phone}
                 </T>
                 <T>
-                  {address.address} · {address.pin}
+                  {[address.address, address.city, address.state, address.pin]
+                    .filter(Boolean)
+                    .join(", ")}
                 </T>
+                {online && !!address.email && <T>{address.email}</T>}
                 <B alt onPress={() => review(false)}>
                   {t("Edit delivery", "पता बदलें")}
                 </B>
@@ -113,7 +137,25 @@ export function Checkout({ ctx }) {
                       t("Cash on delivery · test", "कैश ऑन डिलीवरी · परीक्षण")}
                   </B>
                 )}
-                {!cod && <T>{t("Simulated prepaid order", "परीक्षण भुगतान")}</T>}
+                {!cod && (
+                  <T>
+                    {online
+                      ? t(
+                          "Online payment via Razorpay",
+                          "रेज़रपे द्वारा ऑनलाइन भुगतान",
+                        )
+                      : t("Simulated prepaid order", "परीक्षण भुगतान")}
+                  </T>
+                )}
+                {online && (
+                  <B alt={!accepted} onPress={() => setAccepted(!accepted)}>
+                    {(accepted ? "✓ " : "") +
+                      t(
+                        "I accept the shop terms & policies",
+                        "मैं दुकान की शर्तों और नीतियों को स्वीकार करता हूँ",
+                      )}
+                  </B>
+                )}
               </>
             ) : (
               <>
@@ -124,9 +166,12 @@ export function Checkout({ ctx }) {
                     onPress={() =>
                       edit({
                         ...a,
-                        address: [a.address, a.city, a.state]
-                          .filter(Boolean)
-                          .join(", "),
+                        email: address.email || user?.email || "",
+                        address: online
+                          ? a.address || ""
+                          : [a.address, a.city, a.state]
+                              .filter(Boolean)
+                              .join(", "),
                       })
                     }
                   >
@@ -136,7 +181,19 @@ export function Checkout({ ctx }) {
                 {[
                   ["name", t("Full name", "नाम")],
                   ["phone", t("Mobile number", "मोबाइल नंबर")],
-                  ["address", t("Street, city and state", "पता, शहर और राज्य")],
+                  ...(online ? [["email", t("Email", "ईमेल")]] : []),
+                  [
+                    "address",
+                    online
+                      ? t("Street address", "पता")
+                      : t("Street, city and state", "पता, शहर और राज्य"),
+                  ],
+                  ...(online
+                    ? [
+                        ["city", t("City", "शहर")],
+                        ["state", t("State", "राज्य")],
+                      ]
+                    : []),
                   ["pin", t("PIN code", "पिन कोड")],
                 ].map(([key, label]) => (
                   <Field
@@ -144,8 +201,13 @@ export function Checkout({ ctx }) {
                     title={label}
                     value={address[key] || ""}
                     maxLength={key === "pin" ? 6 : key === "phone" ? 10 : 150}
+                    autoCapitalize={key === "email" ? "none" : "sentences"}
                     keyboardType={
-                      ["pin", "phone"].includes(key) ? "number-pad" : "default"
+                      ["pin", "phone"].includes(key)
+                        ? "number-pad"
+                        : key === "email"
+                          ? "email-address"
+                          : "default"
                     }
                     onChangeText={(v) => edit({ ...address, [key]: v })}
                   />
@@ -263,7 +325,8 @@ export function Checkout({ ctx }) {
             busy ||
             invalid ||
             c.paused ||
-            (delivery && (!ready || (confirm && quote !== current)))
+            (delivery &&
+              (!ready || (confirm && (quote !== current || (online && !accepted)))))
           }
           onPress={() => {
             if (!delivery)
@@ -272,6 +335,7 @@ export function Checkout({ ctx }) {
               );
             if (!confirm) {
               setQuote(current);
+              if (online && !requestId) setRequestId(randomUUID());
               return review(true);
             }
             run(async () => {
@@ -280,6 +344,16 @@ export function Checkout({ ctx }) {
                 address: address.address.trim(),
                 phone: address.phone,
                 pin: address.pin,
+                ...(online
+                  ? {
+                      email: address.email.trim(),
+                      city: address.city.trim(),
+                      state: address.state.trim(),
+                      requestId,
+                      termsVersion: c.version,
+                      acceptTerms: accepted ? "yes" : "no",
+                    }
+                  : {}),
                 items: lines.map(({ id, option, qty, p }) => ({
                   id,
                   option,
@@ -302,7 +376,11 @@ export function Checkout({ ctx }) {
           {!delivery
             ? t("Checkout", "चेकआउट")
             : confirm
-              ? t("Place test order", "टेस्ट ऑर्डर करें")
+              ? online
+                ? cod && eligible
+                  ? t("Place COD order", "COD ऑर्डर करें")
+                  : t("Pay with Razorpay", "रेज़रपे से भुगतान करें")
+                : t("Place test order", "टेस्ट ऑर्डर करें")
               : t("Continue to review", "आगे बढ़ें")}
         </B>
       </View>

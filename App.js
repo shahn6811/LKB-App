@@ -184,11 +184,27 @@ function Store() {
       ...result,
       status:
         result.status ||
-        (result.cod ? "cod-due" : c?.mode === "demo" ? "test-paid" : "paid"),
+        (result.url || result.processing
+          ? "pending"
+          : result.cod
+            ? c?.mode === "demo"
+              ? "cod-due"
+              : "cod-review"
+            : c?.mode === "demo"
+              ? "test-paid"
+              : "paid"),
     });
     go("Receipt");
+    if (result.url) {
+      if (Platform.OS === "web") window.open(result.url, "_blank");
+      else await require("react-native").Linking.openURL(result.url);
+    }
     try {
-      show({ id: result.id, ...(await api("status/" + result.id)) });
+      show({
+        id: result.id,
+        url: result.url,
+        ...(await api("status/" + result.id)),
+      });
       await update(await api("member", { action: "session" }));
       setData(await api("storefront"));
     } catch {
