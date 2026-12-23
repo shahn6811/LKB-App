@@ -17,7 +17,18 @@ import { StatusBar } from "expo-status-bar";
 import { Browse, Detail } from "./Browse";
 import { Account, Receipt } from "./Account";
 import { Checkout } from "./Checkout";
-import { T, B, s, Icon, green, paper, line, clay } from "./ui";
+import {
+  T,
+  B,
+  Banner,
+  s,
+  Icon,
+  green,
+  paper,
+  line,
+  clay,
+  goldActive,
+} from "./ui";
 import { api } from "./store";
 class ErrorBoundary extends React.Component {
   state = { error: null };
@@ -338,9 +349,10 @@ function Store() {
             <T style={s.heading}>Linen Khadi</T>
             <T
               style={{
-                fontSize: 10,
+                fontFamily: "Bold",
+                fontSize: 11,
                 lineHeight: 14,
-                letterSpacing: 2,
+                letterSpacing: 1.8,
                 color: clay,
               }}
             >
@@ -375,21 +387,27 @@ function Store() {
             <Icon name="Bell" />
           </Pressable>
         </View>
-        {!!error && (
-          <Pressable
-            onPress={() => warn("")}
-            style={{ padding: 12, backgroundColor: "#ffe8db" }}
-          >
-            <T>{error} ×</T>
-          </Pressable>
-        )}
+        <Banner text={error} kind="error" onDismiss={() => warn("")} />
         {!data ? (
-          <View style={s.center}>
-            {busy ? (
-              <ActivityIndicator />
-            ) : (
-              <B onPress={refresh}>Retry connection</B>
-            )}
+          <View style={[s.center, { alignItems: "stretch" }]}>
+            <View style={[s.card, { alignItems: "center" }]}>
+              <Icon name="Shop" size={28} />
+              <T style={[s.heading, { textAlign: "center" }]}>
+                {busy ? "Connecting to store" : "Store unavailable"}
+              </T>
+              <T style={[s.small, { textAlign: "center" }]}>
+                {busy
+                  ? "Waking up the store server, this can take a moment..."
+                  : "Check your internet connection and tap below to try again."}
+              </T>
+              {busy ? (
+                <ActivityIndicator />
+              ) : (
+                <B style={{ width: "100%" }} onPress={refresh}>
+                  Retry connection
+                </B>
+              )}
+            </View>
           </View>
         ) : screen === "Detail" && p ? (
           <Detail key={p.id} ctx={ctx} p={p} />
@@ -408,6 +426,7 @@ function Store() {
           />
         )}
         <View
+          accessibilityRole="tablist"
           style={{
             flexDirection: "row",
             backgroundColor: green,
@@ -416,11 +435,19 @@ function Store() {
           }}
         >
           {tabs.map((k, i) => {
-            const color = k === screen ? "#ffdf9e" : paper;
+            const active = k === screen;
+            const color = active ? goldActive : paper;
+            const bagCount =
+              i === 3 && bag.length
+                ? bag.reduce((v, x) => v + x.qty, 0)
+                : 0;
             return (
               <Pressable
-                accessibilityLabel={k}
-                accessibilityRole="button"
+                accessibilityLabel={
+                  bagCount ? `${k}, ${bagCount} items` : k
+                }
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active, disabled: busy }}
                 key={k}
                 style={s.tab}
                 disabled={busy}

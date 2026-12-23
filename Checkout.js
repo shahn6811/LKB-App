@@ -214,6 +214,16 @@ export function Checkout({ ctx }) {
                     value={address[key] || ""}
                     maxLength={key === "pin" ? 6 : key === "phone" ? 10 : 150}
                     autoCapitalize={key === "email" ? "none" : "sentences"}
+                    autoComplete={
+                      {
+                        name: "name",
+                        phone: "tel",
+                        email: "email",
+                        address: "street-address",
+                        pin: "postal-code",
+                      }[key]
+                    }
+                    returnKeyType={key === "pin" ? "done" : "next"}
                     keyboardType={
                       ["pin", "phone"].includes(key)
                         ? "number-pad"

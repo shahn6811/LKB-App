@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View, ScrollView, Linking, Switch, Platform } from "react-native";
-import { B, T, s, Field } from "./ui";
+import { B, T, s, Field, green, clay } from "./ui";
 import { api, money, status } from "./store";
 import { QuickLogin, Device, remember, device, forget } from "./Device";
 export function Account({ ctx }) {
@@ -77,6 +77,8 @@ export function Account({ ctx }) {
               </T>
               {field("email", t("Email address", "ईमेल"), {
                 keyboardType: "email-address",
+                autoComplete: "email",
+                textContentType: "emailAddress",
                 editable: step !== "code",
               })}
               {step === "code" &&
@@ -204,11 +206,20 @@ export function Account({ ctx }) {
             </>
           ) : (
             <>
-              {field("username", t("Username", "उपयोगकर्ता नाम"))}
+              {field("username", t("Username", "उपयोगकर्ता नाम"), {
+                autoComplete: "username",
+                textContentType: "username",
+              })}
               {field(
                 "password",
                 t("Password · 12+ characters", "पासवर्ड · 12 अक्षर"),
-                { secureTextEntry: true },
+                {
+                  secureTextEntry: true,
+                  autoComplete:
+                    step === "register" ? "new-password" : "current-password",
+                  textContentType:
+                    step === "register" ? "newPassword" : "password",
+                },
               )}
               {step === "register" && (
                 <>
@@ -311,7 +322,7 @@ export function Account({ ctx }) {
             </View>
           )}
           <B
-            alt
+            danger
             disabled={busy}
             onPress={() =>
               run(async () => {
@@ -391,7 +402,7 @@ export function Account({ ctx }) {
                 {ad.name} · {[ad.address, ad.city, ad.pin].filter(Boolean).join(", ")}
               </T>
               <B
-                alt
+                danger
                 disabled={busy}
                 onPress={() =>
                   run(() => act("removeAddress", { id: ad.id }))
@@ -456,7 +467,24 @@ export function Account({ ctx }) {
               <View style={{ width: "100%" }}>
                 <View style={s.between}>
                   <T style={s.price}>{money(o.total)}</T>
-                  <T>{status[o.status] || o.status}</T>
+                  <T
+                    style={{
+                      fontFamily: "Bold",
+                      fontSize: 13,
+                      color: [
+                        "pending",
+                        "failed",
+                        "expired",
+                        "cancelled",
+                        "refund-review",
+                        "refund-failed",
+                      ].includes(o.status)
+                        ? clay
+                        : green,
+                    }}
+                  >
+                    {status[o.status] || o.status}
+                  </T>
                 </View>
                 <T style={s.small}>
                   {o.id.slice(0, 8)} ·{" "}
@@ -497,6 +525,7 @@ export function Account({ ctx }) {
                 )}
               </T>
               <B
+                danger
                 disabled={busy}
                 onPress={() =>
                   run(async () => {
@@ -513,7 +542,7 @@ export function Account({ ctx }) {
               </B>
             </>
           ) : (
-            <B alt onPress={() => setDelConfirm(true)}>
+            <B danger onPress={() => setDelConfirm(true)}>
               {t("Delete account", "खाता हटाएँ")}
             </B>
           )}

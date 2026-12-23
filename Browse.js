@@ -70,6 +70,7 @@ function Cover({ ctx, products }) {
         ))}
       </ScrollView>
       <View
+        accessibilityLabel={`Slide ${index + 1} of ${products.length}`}
         style={[
           s.row,
           {
@@ -87,6 +88,28 @@ function Cover({ ctx, products }) {
           {index + 1} / {products.length}
         </T>
       </View>
+      {products.length > 1 && (
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "center",
+            gap: 6,
+            paddingTop: 10,
+          }}
+        >
+          {products.map((p, i) => (
+            <View
+              key={p.id}
+              style={{
+                width: i === index ? 18 : 6,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: i === index ? "#ffdf9e" : "#ffffff66",
+              }}
+            />
+          ))}
+        </View>
+      )}
       <Pressable
         onPress={() => open(item)}
         style={[s.between, { padding: 18 }]}
@@ -213,6 +236,7 @@ export function Browse({ ctx, home, saved }) {
                   <B
                     key={k}
                     style={s.chip}
+                    selected={kind === k}
                     alt={kind !== k}
                     onPress={() => filter(k, true)}
                   >
