@@ -425,15 +425,7 @@ function Store() {
             saved={screen === "Saved"}
           />
         )}
-        <View
-          accessibilityRole="tablist"
-          style={{
-            flexDirection: "row",
-            backgroundColor: green,
-            borderRadius: 18,
-            margin: 6,
-          }}
-        >
+        <View accessibilityRole="tablist" style={s.tabBar}>
           {tabs.map((k, i) => {
             const active = k === screen;
             const color = active ? goldActive : paper;
@@ -453,12 +445,30 @@ function Store() {
                 disabled={busy}
                 onPress={() => go(k)}
               >
+                {active && <View style={s.tabDot} />}
                 <Icon name={k} color={color} />
-                <T style={{ fontSize: 12, color }}>
+                {bagCount > 0 && (
+                  <View style={s.tabBadge}>
+                    <T
+                      style={{
+                        fontFamily: "Bold",
+                        fontSize: 10,
+                        lineHeight: 12,
+                        color: green,
+                      }}
+                    >
+                      {bagCount > 9 ? "9+" : bagCount}
+                    </T>
+                  </View>
+                )}
+                <T
+                  style={{
+                    fontFamily: active ? "Bold" : "Sans",
+                    fontSize: 12,
+                    color,
+                  }}
+                >
                   {hi ? ["होम", "खरीदें", "पसंद", "बैग", "खाता"][i] : k}
-                  {i === 3 && bag.length
-                    ? " " + bag.reduce((v, x) => v + x.qty, 0)
-                    : ""}
                 </T>
               </Pressable>
             );

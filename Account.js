@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View, ScrollView, Linking, Switch, Platform } from "react-native";
-import { B, T, s, Field, green, clay } from "./ui";
+import { B, T, Badge, EmptyState, statusTone, s, Field, green, clay } from "./ui";
 import { api, money, status } from "./store";
 import { QuickLogin, Device, remember, device, forget } from "./Device";
 export function Account({ ctx }) {
@@ -461,30 +461,28 @@ export function Account({ ctx }) {
               {t("Refresh", "रीफ़्रेश")}
             </B>
           </View>
-          {orders.length === 0 && <T>{t("No orders yet", "कोई ऑर्डर नहीं")}</T>}
+          {orders.length === 0 && (
+            <EmptyState
+              icon="Bag"
+              title={t("No orders yet", "कोई ऑर्डर नहीं")}
+              body={t(
+                "Orders you place will show up here with live tracking.",
+                "आपके ऑर्डर और उनकी स्थिति यहाँ दिखेगी।",
+              )}
+              action={t("Browse shop", "खरीदारी करें")}
+              onAction={() => go("Shop")}
+            />
+          )}
           {orders.map((o) => (
             <B key={o.id} alt onPress={() => track(o.id)}>
-              <View style={{ width: "100%" }}>
+              <View style={{ width: "100%", gap: 6 }}>
                 <View style={s.between}>
-                  <T style={s.price}>{money(o.total)}</T>
-                  <T
-                    style={{
-                      fontFamily: "Bold",
-                      fontSize: 13,
-                      color: [
-                        "pending",
-                        "failed",
-                        "expired",
-                        "cancelled",
-                        "refund-review",
-                        "refund-failed",
-                      ].includes(o.status)
-                        ? clay
-                        : green,
-                    }}
-                  >
-                    {status[o.status] || o.status}
+                  <T style={[s.price, { fontVariant: ["tabular-nums"] }]}>
+                    {money(o.total)}
                   </T>
+                  <Badge tone={statusTone(o.status)}>
+                    {status[o.status] || o.status}
+                  </Badge>
                 </View>
                 <T style={s.small}>
                   {o.id.slice(0, 8)} ·{" "}

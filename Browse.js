@@ -5,10 +5,24 @@ import {
   Image,
   ScrollView,
   FlatList,
-  Share,
+  Modal,
   Platform,
 } from "react-native";
-import { B, T, Icon, Field, s, clay, green, paper, line } from "./ui";
+import {
+  B,
+  T,
+  Badge,
+  EmptyState,
+  Icon,
+  Field,
+  s,
+  clay,
+  green,
+  paper,
+  cardBg,
+  line,
+  heroBorder,
+} from "./ui";
 import { money, base, nameOf, inStock, units } from "./store";
 
 function Cover({ ctx, products }) {
@@ -32,7 +46,14 @@ function Cover({ ctx, products }) {
   if (!item) return null;
   return (
     <View
-      style={{ backgroundColor: green, borderRadius: 19, overflow: "hidden" }}
+      style={{
+        backgroundColor: green,
+        borderRadius: 22,
+        overflow: "hidden",
+        borderWidth: 1,
+        borderColor: heroBorder,
+        ...s.heroShadow,
+      }}
     >
       <ScrollView
         ref={ref}
@@ -268,66 +289,107 @@ export function Browse({ ctx, home, saved }) {
         </View>
       }
       ListEmptyComponent={
-        <T>
-          {saved
-            ? t("Tap a heart to save a piece.", "पसंद करने के लिए दिल दबाएँ।")
-            : t("No matches. Try another search.", "कोई उत्पाद नहीं मिला।")}
-        </T>
+        <EmptyState
+          icon={saved ? "Saved" : "Search"}
+          title={
+            saved
+              ? t("Your wishlist is empty", "पसंदीदा सूची खाली है")
+              : t("No matches found", "कोई उत्पाद नहीं मिला")
+          }
+          body={
+            saved
+              ? t("Tap a heart to save a piece.", "पसंद करने के लिए दिल दबाएँ।")
+              : t("Try another search or filter.", "दूसरा नाम या फ़िल्टर आज़माएँ।")
+          }
+        />
       }
-      renderItem={({ item: p }) => (
-        <View style={{ width, marginBottom: 21 }}>
-          <Pressable
-            testID={"item-" + p.id}
-            onPress={() => open(p)}
-            style={{ flex: 1, gap: 5 }}
-          >
-            <Image
-              source={{ uri: base + p.image }}
-              style={[s.img, { width, height: width * 1.27 }]}
-            />
-            <T numberOfLines={1} style={[s.small, { marginTop: 3 }]}>
-              {p.fabric ? t("Fabric", "कपड़ा") : p.kind} · {p.color}
-            </T>
-            <T style={[s.price, { flex: 1 }]} numberOfLines={2}>
-              {nameOf(p, hi)}
-            </T>
-            <T>
-              {money(p.price)}
-              {p.fabric ? " / m" : ""}
-            </T>
-            <View
-              style={[
-                s.between,
-                { borderTopWidth: 1, borderColor: line, paddingVertical: 8 },
-              ]}
-            >
-              <T style={s.link}>
-                {!p.options.some((o) => inStock(p, o))
-                  ? t("Sold out", "स्टॉक खत्म")
-                  : p.fabric
-                    ? t("Choose length", "लंबाई चुनें")
-                    : t("Choose size", "साइज़ चुनें")}
-              </T>
-              <T>＋</T>
-            </View>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={"Save " + p.id}
-            onPress={() => toggle(p)}
+      renderItem={({ item: p }) => {
+        const available = p.options.some((o) => inStock(p, o));
+        return (
+          <View
             style={{
-              position: "absolute",
-              top: 7,
-              right: 7,
-              backgroundColor: paper,
-              padding: 9,
-              borderRadius: 22,
+              width,
+              marginBottom: 18,
+              backgroundColor: cardBg,
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: line,
+              overflow: "hidden",
+              ...s.shadowBtn,
             }}
           >
-            <Icon name="Saved" size={19} fill={likes.includes(p.id)} />
-          </Pressable>
-        </View>
-      )}
+            <Pressable
+              testID={"item-" + p.id}
+              onPress={() => open(p)}
+              style={{ flex: 1 }}
+            >
+              <View>
+                <Image
+                  source={{ uri: base + p.image }}
+                  style={{
+                    width,
+                    height: width * 1.24,
+                    backgroundColor: "#ebe6db",
+                  }}
+                />
+                {!available && (
+                  <View style={{ position: "absolute", left: 8, bottom: 8 }}>
+                    <Badge tone="danger">{t("Sold out", "स्टॉक खत्म")}</Badge>
+                  </View>
+                )}
+              </View>
+              <View style={{ padding: 10, gap: 4, flex: 1 }}>
+                <T numberOfLines={1} style={s.small}>
+                  {p.fabric ? t("Fabric", "कपड़ा") : p.kind} · {p.color}
+                </T>
+                <T style={[s.price, { fontSize: 15, flex: 1 }]} numberOfLines={2}>
+                  {nameOf(p, hi)}
+                </T>
+                <T style={{ fontFamily: "Bold", color: green }}>
+                  {money(p.price)}
+                  {p.fabric ? " / m" : ""}
+                </T>
+                <View
+                  style={[
+                    s.between,
+                    {
+                      borderTopWidth: 1,
+                      borderColor: line,
+                      paddingTop: 7,
+                      marginTop: 3,
+                    },
+                  ]}
+                >
+                  <T style={[s.link, { fontSize: 13 }]}>
+                    {!available
+                      ? t("Sold out", "स्टॉक खत्म")
+                      : p.fabric
+                        ? t("Choose length", "लंबाई चुनें")
+                        : t("Choose size", "साइज़ चुनें")}
+                  </T>
+                  <Icon name="Next" size={14} color={clay} />
+                </View>
+              </View>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={"Save " + p.id}
+              hitSlop={6}
+              onPress={() => toggle(p)}
+              style={{
+                position: "absolute",
+                top: 8,
+                right: 8,
+                backgroundColor: "#fcfaf5ee",
+                padding: 8,
+                borderRadius: 20,
+              }}
+            >
+              <Icon name="Saved" size={18} fill={likes.includes(p.id)} />
+            </Pressable>
+          </View>
+        );
+      }}
     />
   );
 }
@@ -336,9 +398,12 @@ export function Detail({ ctx, p }) {
   const [opt, pick] = useState(
       p.options.find((o) => inStock(p, o, bag)) || p.options[0],
     ),
-    [pin, setPin] = useState("");
+    [pin, setPin] = useState(""),
+    [zoom, setZoom] = useState(null);
+  const photos = [...new Set([p.image, ...(p.gallery || [])])];
   const valid = /^[1-9]\d{5}$/.test(pin),
-    allowed = !c.pins.length || c.pins.includes(pin);
+    allowed = !c.pins.length || c.pins.includes(pin),
+    available = inStock(p, opt, bag);
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
@@ -350,27 +415,81 @@ export function Detail({ ctx, p }) {
           pagingEnabled
           showsHorizontalScrollIndicator={false}
         >
-          {[...new Set([p.image, ...(p.gallery || [])])].map((src) => (
-            <Image
+          {photos.map((src) => (
+            <Pressable
               key={src}
-              source={{ uri: base + src }}
-              style={[
-                s.img,
-                { width: w - 36, height: Math.min((w - 36) * 1.15, 480) },
-              ]}
-            />
+              accessibilityRole="button"
+              accessibilityLabel="View full screen photo"
+              onPress={() => setZoom(src)}
+            >
+              <Image
+                source={{ uri: base + src }}
+                style={[
+                  s.img,
+                  { width: w - 36, height: Math.min((w - 36) * 1.15, 480) },
+                ]}
+              />
+            </Pressable>
           ))}
         </ScrollView>
-        <View>
+        <View style={{ gap: 4 }}>
           <T style={s.label}>
             {p.kind} · {p.id} · {p.color}
           </T>
           <T style={s.title}>{nameOf(p, hi)}</T>
-          <T style={s.price}>
-            {money(p.price)}
-            {p.fabric ? " / m" : ""}
-          </T>
+          <View style={s.between}>
+            <T style={[s.price, { fontSize: 19, color: green }]}>
+              {money(p.price)}
+              {p.fabric ? " / m" : ""}
+            </T>
+            <Badge tone={available ? "ok" : "danger"}>
+              {available
+                ? t("In stock", "उपलब्ध")
+                : t("Out of stock", "उपलब्ध नहीं")}
+            </Badge>
+          </View>
         </View>
+        <Modal
+          visible={!!zoom}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setZoom(null)}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "#0e1f1ae8",
+              justifyContent: "center",
+              padding: 16,
+            }}
+          >
+            {!!zoom && (
+              <Image
+                source={{ uri: base + zoom }}
+                resizeMode="contain"
+                style={{ width: "100%", height: "80%" }}
+              />
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close photo viewer"
+              onPress={() => setZoom(null)}
+              style={{
+                position: "absolute",
+                top: 44,
+                right: 18,
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                backgroundColor: paper,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Icon name="Close" size={20} color={green} />
+            </Pressable>
+          </View>
+        </Modal>
         {p.fabric && (
           <T style={s.small}>
             {t(

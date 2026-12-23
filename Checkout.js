@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { View, Image, ScrollView } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { T, B, Field, s } from "./ui";
+import { T, B, EmptyState, Field, s, green, line, muted } from "./ui";
 import { money, base, units, inStock, nameOf, api } from "./store";
 export function Checkout({ ctx }) {
   const {
@@ -81,17 +81,50 @@ export function Checkout({ ctx }) {
         /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.email?.trim() || "")));
   if (!bag.length)
     return (
-      <View style={s.center}>
-        <T style={s.heading}>{t("Your bag is empty", "आपका बैग खाली है")}</T>
-        <B onPress={() => go("Shop")}>{t("Start shopping", "खरीदारी करें")}</B>
+      <View style={[s.center, { alignItems: "stretch" }]}>
+        <EmptyState
+          icon="Bag"
+          title={t("Your bag is empty", "आपका बैग खाली है")}
+          body={t(
+            "Explore our unstitched fabrics and ready-made linen pieces.",
+            "हमारे लिनन कपड़े और रेडीमेड परिधान देखें।",
+          )}
+          action={t("Start shopping", "खरीदारी करें")}
+          onAction={() => go("Shop")}
+        />
       </View>
     );
+  const stepIndex = !delivery ? 0 : !confirm ? 1 : 2;
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={s.section}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={[s.row, { gap: 6 }]}>
+          {[t("Bag", "बैग"), t("Delivery", "डिलीवरी"), t("Review", "जाँचें")].map(
+            (label, i) => (
+              <View key={label} style={{ flex: 1, gap: 5 }}>
+                <View
+                  style={{
+                    height: 3,
+                    borderRadius: 2,
+                    backgroundColor: i <= stepIndex ? green : line,
+                  }}
+                />
+                <T
+                  style={{
+                    fontFamily: i === stepIndex ? "Bold" : "Sans",
+                    fontSize: 12,
+                    color: i <= stepIndex ? green : muted,
+                  }}
+                >
+                  {i + 1} · {label}
+                </T>
+              </View>
+            ),
+          )}
+        </View>
         <T style={s.title}>
           {delivery
             ? confirm
