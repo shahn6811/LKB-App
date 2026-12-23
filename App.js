@@ -19,6 +19,28 @@ import { Account, Receipt } from "./Account";
 import { Checkout } from "./Checkout";
 import { T, B, s, Icon, green, paper, line, clay } from "./ui";
 import { api } from "./store";
+class ErrorBoundary extends React.Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error) {
+    console.error("App render error", error?.message);
+  }
+  render() {
+    if (this.state.error)
+      return (
+        <View style={s.center}>
+          <T style={s.heading}>Something went wrong</T>
+          <T style={s.small}>
+            {this.state.error?.message || "Unexpected display error."}
+          </T>
+          <B onPress={() => this.setState({ error: null })}>Try again</B>
+        </View>
+      );
+    return this.props.children;
+  }
+}
 export default function App() {
   const [fonts, err] = useFonts({
     Display: require("@expo-google-fonts/cormorant-garamond/600SemiBold/CormorantGaramond_600SemiBold.ttf"),
@@ -29,9 +51,11 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       {fonts || err ? (
-        <Privacy>
-          <Store />
-        </Privacy>
+        <ErrorBoundary>
+          <Privacy>
+            <Store />
+          </Privacy>
+        </ErrorBoundary>
       ) : (
         <ActivityIndicator />
       )}
