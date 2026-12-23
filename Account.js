@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, ScrollView, Linking, Switch } from "react-native";
+import { View, ScrollView, Linking, Switch, Platform } from "react-native";
 import { B, T, s, Field } from "./ui";
 import { api, money, status } from "./store";
 import { QuickLogin, Device, remember, device, forget } from "./Device";
@@ -55,10 +55,15 @@ export function Account({ ctx }) {
           {step === "email" || step === "code" ? (
             <>
               <T>
-                {t(
-                  "One email for sign-in and signup. Codes appear in the private test mailbox on Windows.",
-                  "ईमेल से लॉगिन या नया खाता। कोड Windows के निजी मेलबॉक्स में मिलेगा।",
-                )}
+                {c.mode === "demo"
+                  ? t(
+                      "One email for sign-in and signup. Codes appear in the private test mailbox on Windows.",
+                      "ईमेल से लॉगिन या नया खाता। कोड Windows के निजी मेलबॉक्स में मिलेगा।",
+                    )
+                  : t(
+                      "Enter your email to receive a 6-digit sign-in code.",
+                      "6 अंकों का लॉगिन कोड पाने के लिए ईमेल दर्ज करें।",
+                    )}
               </T>
               {field("email", t("Email address", "ईमेल"), {
                 keyboardType: "email-address",
@@ -256,7 +261,7 @@ export function Account({ ctx }) {
 }
 
 export function Receipt({ ctx, o }) {
-  const { t, track, user, account, act, run, busy, go, products } = ctx;
+  const { t, track, user, account, act, run, busy, go, products, c } = ctx;
   const [reason, edit] = useState(""),
     [rating, rate] = useState(5),
     [review, write] = useState(""),
@@ -271,7 +276,11 @@ export function Receipt({ ctx, o }) {
       contentContainerStyle={s.section}
       keyboardShouldPersistTaps="handled"
     >
-      <T style={s.label}>{t("Private test order", "निजी टेस्ट ऑर्डर")}</T>
+      <T style={s.label}>
+        {c?.mode === "live"
+          ? t("Order", "ऑर्डर")
+          : t("Private test order", "निजी टेस्ट ऑर्डर")}
+      </T>
       <T style={s.title}>{status[o.status] || o.status}</T>
       <T selectable>{o.id}</T>
       <View style={s.card}>
@@ -288,9 +297,11 @@ export function Receipt({ ctx, o }) {
           {t("Total", "कुल")} · {money(o.total)}
         </T>
         {!!o.tracking && <T>{o.tracking}</T>}
-        <T>
-          {t("No real payment or shipment.", "कोई असली भुगतान या डिलीवरी नहीं।")}
-        </T>
+        {c?.mode === "demo" && (
+          <T>
+            {t("No real payment or shipment.", "कोई असली भुगतान या डिलीवरी नहीं।")}
+          </T>
+        )}
       </View>
       {o.status === "pending" && !!o.url && (
         <B

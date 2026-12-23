@@ -406,10 +406,12 @@ export function Detail({ ctx, p }) {
               ? t("Enter 6 digits", "6 अंक डालें")
               : !allowed
                 ? t("Outside delivery area", "डिलीवरी उपलब्ध नहीं")
-                : t(
-                    "Preview only · no courier booking",
-                    "पूर्वावलोकन · बुकिंग नहीं",
-                  ) +
+                : (c.mode === "live"
+                    ? t("Estimated delivery", "अनुमानित डिलीवरी")
+                    : t(
+                        "Preview only · no courier booking",
+                        "पूर्वावलोकन · बुकिंग नहीं",
+                      )) +
                   (c.fulfilment.days
                     ? " · " + c.fulfilment.days + t(" days", " दिन")
                     : "")}

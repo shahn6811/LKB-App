@@ -288,7 +288,11 @@ function Store() {
                 color: clay,
               }}
             >
-              BHANDAR · PREVIEW
+              {c?.mode === "live"
+                ? "BHANDAR"
+                : c?.mode === "test"
+                  ? "BHANDAR · TEST"
+                  : "BHANDAR · PREVIEW"}
             </T>
           </Pressable>
           <Pressable

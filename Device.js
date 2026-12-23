@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { View, Platform, Switch, AppState, Modal } from "react-native";
 import Constants from "expo-constants";
 import * as Secure from "expo-secure-store";
@@ -27,18 +27,20 @@ if (notif)
     }),
   });
 export function useAlerts(open) {
+  const ref = useRef(open);
+  ref.current = open;
   useEffect(() => {
     if (!notif) return;
     const handle = (r) => {
       if (!r) return;
       const event = r.notification.request.content.data.event;
       notif.clearLastNotificationResponse();
-      open(event);
+      ref.current(event);
     };
     const sub = notif.addNotificationResponseReceivedListener(handle);
     handle(notif.getLastNotificationResponse());
     return () => sub.remove();
-  }, [open]);
+  }, []);
 }
 export async function device() {
   if (!native) return undefined;
@@ -52,7 +54,7 @@ export async function device() {
 }
 export async function forget() {
   if (native) {
-    await Secure.deleteItemAsync(key, opts);
+    await Secure.deleteItemAsync(key);
     await Secure.deleteItemAsync(prefix + "saved");
   }
 }
@@ -100,7 +102,8 @@ export function QuickLogin({ run, login, save, setSave }) {
 }
 let lockEnabled = false;
 export function Privacy({ children }) {
-  const [locked, set] = useState(native),
+  const [ready, setReady] = useState(!native),
+    [locked, set] = useState(false),
     [msg, note] = useState("");
   useEffect(() => {
     if (!native) return;
@@ -109,12 +112,14 @@ export function Privacy({ children }) {
         lockEnabled = v === "on";
         set(lockEnabled);
       })
-      .catch(() => set(true));
+      .catch(() => set(true))
+      .finally(() => setReady(true));
     const sub = AppState.addEventListener("change", (v) => {
       if (v === "background" && lockEnabled) set(true);
     });
     return () => sub.remove();
   }, []);
+  if (!ready) return null;
   return (
     <>
       {children}

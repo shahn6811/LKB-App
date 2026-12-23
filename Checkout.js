@@ -134,7 +134,12 @@ export function Checkout({ ctx }) {
                 {eligible && (
                   <B alt={!cod} onPress={() => select(!cod)}>
                     {(cod ? "✓ " : "") +
-                      t("Cash on delivery · test", "कैश ऑन डिलीवरी · परीक्षण")}
+                      (online
+                        ? t("Cash on delivery", "कैश ऑन डिलीवरी")
+                        : t(
+                            "Cash on delivery · test",
+                            "कैश ऑन डिलीवरी · परीक्षण",
+                          ))}
                   </B>
                 )}
                 {!cod && (
@@ -215,7 +220,9 @@ export function Checkout({ ctx }) {
                 {!!address.pin && address.pin.length === 6 && (
                   <T style={s.small}>
                     {!c.pins.length
-                      ? t("Format check only in preview", "केवल प्रारूप जाँच")
+                      ? online
+                        ? t("Delivery PIN valid", "पिन कोड मान्य")
+                        : t("Format check only in preview", "केवल प्रारूप जाँच")
                       : c.pins.includes(address.pin)
                         ? t("In delivery area", "सेवा उपलब्ध")
                         : t("Outside delivery area", "सेवा उपलब्ध नहीं")}
