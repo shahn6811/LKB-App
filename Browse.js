@@ -27,6 +27,7 @@ import {
   okBg,
 } from "./ui";
 import { money, base, nameOf, inStock, units } from "./store";
+import { suspendLock } from "./Device";
 
 function Cover({ ctx, products }) {
   const { open, w, t, hi } = ctx;
@@ -264,9 +265,10 @@ export function Browse({ ctx, home, saved }) {
                       <B
                         alt
                         style={s.chip}
-                        onPress={() =>
-                          Linking.openURL("tel:" + c.phone).catch(() => {})
-                        }
+                        onPress={() => {
+                          suspendLock(60000);
+                          Linking.openURL("tel:" + c.phone).catch(() => {});
+                        }}
                       >
                         {t("Call shop", "कॉल करें")}
                       </B>
@@ -275,11 +277,12 @@ export function Browse({ ctx, home, saved }) {
                       <B
                         alt
                         style={s.chip}
-                        onPress={() =>
+                        onPress={() => {
+                          suspendLock(60000);
                           Linking.openURL("https://wa.me/" + waNum).catch(
                             () => {},
-                          )
-                        }
+                          );
+                        }}
                       >
                         WhatsApp
                       </B>
@@ -288,9 +291,10 @@ export function Browse({ ctx, home, saved }) {
                       <B
                         alt
                         style={s.chip}
-                        onPress={() =>
-                          Linking.openURL(c.mapUrl).catch(() => {})
-                        }
+                        onPress={() => {
+                          suspendLock(60000);
+                          Linking.openURL(c.mapUrl).catch(() => {});
+                        }}
                       >
                         {t("Directions", "रास्ता देखें")}
                       </B>
@@ -642,6 +646,7 @@ export function Detail({ ctx, p }) {
                   money(p.price) +
                   (p.fabric ? "/m" : "") +
                   ").";
+                suspendLock(60000);
                 Linking.openURL(
                   "https://wa.me/" + wa + "?text=" + encodeURIComponent(text),
                 ).catch(() => {});

@@ -33,7 +33,7 @@ function gateway({
           url,
         )) ||
       (req.method === "POST" &&
-        ["/api/member", "/api/orders", "/api/coupon"].includes(url));
+        ["/api/member", "/api/orders", "/api/orders/cancel-pending", "/api/coupon"].includes(url));
     if (isAPI) {
       if (
         req.method === "POST" &&

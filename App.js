@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Privacy, useAlerts } from "./Device";
+import { Privacy, useAlerts, suspendLock } from "./Device";
 import {
   View,
   Pressable,
@@ -259,7 +259,10 @@ function Store() {
     go("Receipt");
     if (result.url) {
       if (Platform.OS === "web") window.open(result.url, "_blank");
-      else await require("react-native").Linking.openURL(result.url);
+      else {
+        suspendLock(60000);
+        await require("react-native").Linking.openURL(result.url);
+      }
     }
     try {
       const headers = result.requestId

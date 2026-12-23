@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import { View, ScrollView, Linking, Switch, Platform } from "react-native";
 import { B, T, Badge, EmptyState, statusTone, s, Field, green, clay } from "./ui";
 import { api, money, status } from "./store";
-import { QuickLogin, Device, remember, device, forget } from "./Device";
+import { QuickLogin, Device, remember, device, forget, suspendLock } from "./Device";
+import Storage from "@react-native-async-storage/async-storage";
 export function Account({ ctx }) {
   const [saveLogin, setSave] = useState(false);
   const {
@@ -773,7 +774,16 @@ export function Account({ ctx }) {
         [c.features.showMap && c.mapUrl && "Google Maps", c.mapUrl],
       ].map(([label, url]) =>
         label ? (
-          <B alt key={url} onPress={() => run(() => Linking.openURL(url))}>
+          <B
+            alt
+            key={url}
+            onPress={() =>
+              run(() => {
+                suspendLock(60000);
+                return Linking.openURL(url);
+              })
+            }
+          >
             {label}
           </B>
         ) : null,
@@ -894,7 +904,15 @@ export function Receipt({ ctx, o }) {
         )}
         {!!o.tracking && <T>{o.tracking}</T>}
         {o.pickup && !!(c?.features?.showMap && c?.mapUrl) && (
-          <B alt onPress={() => run(() => Linking.openURL(c.mapUrl))}>
+          <B
+            alt
+            onPress={() =>
+              run(() => {
+                suspendLock(60000);
+                return Linking.openURL(c.mapUrl);
+              })
+            }
+          >
             {t("Directions to shop", "दुकान का रास्ता")}
           </B>
         )}
@@ -909,13 +927,36 @@ export function Receipt({ ctx, o }) {
           onPress={() =>
             run(() => {
               const target = o.url || o.paymentUrl;
-              return Platform.OS === "web"
-                ? window.open(target, "_blank")
-                : Linking.openURL(target);
+              if (Platform.OS === "web") return window.open(target, "_blank");
+              suspendLock(60000);
+              return Linking.openURL(target);
             })
           }
         >
           {t("Complete payment", "भुगतान पूरा करें")}
+        </B>
+      )}
+      {o.status === "pending" && c?.mode !== "demo" && (
+        <B
+          alt
+          disabled={busy}
+          onPress={() =>
+            run(async () => {
+              const saved = JSON.parse(
+                (await Storage.getItem("pending.order")) || "null",
+              );
+              const requestId = saved?.id === o.id ? saved.requestId : undefined;
+              await api(
+                "orders/cancel-pending",
+                { id: o.id, requestId },
+                requestId ? { "x-checkout-request": requestId } : {},
+              );
+              if (saved?.id === o.id) await Storage.removeItem("pending.order");
+              await track(o.id);
+            })
+          }
+        >
+          {t("Cancel unpaid order", "अभुगतान ऑर्डर रद्द करें")}
         </B>
       )}
       <B alt onPress={() => track(o.id)}>
