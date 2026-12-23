@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { View, Image, ScrollView } from "react-native";
+import { View, Image, ScrollView, Pressable, Switch } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { T, B, EmptyState, Field, s, green, line, muted } from "./ui";
+import { T, B, Badge, EmptyState, Field, s, green, clay, line, muted, okBg } from "./ui";
 import { money, base, units, inStock, nameOf, api } from "./store";
 export function Checkout({ ctx }) {
   const {
@@ -23,6 +23,7 @@ export function Checkout({ ctx }) {
       email: user?.email || "",
     })),
     [cod, select] = useState(false),
+    [waOptIn, setWaOptIn] = useState(true),
     [quote, setQuote] = useState(""),
     [confirm, review] = useState(false),
     [accepted, setAccepted] = useState(false),
@@ -171,26 +172,82 @@ export function Checkout({ ctx }) {
                 >
                   {t("Edit delivery", "पता बदलें")}
                 </B>
-                {eligible && (
-                  <B alt={!cod} onPress={() => select(!cod)}>
-                    {(cod ? "✓ " : "") +
-                      (online
-                        ? t("Cash on delivery", "कैश ऑन डिलीवरी")
-                        : t(
-                            "Cash on delivery · test",
-                            "कैश ऑन डिलीवरी · परीक्षण",
-                          ))}
-                  </B>
-                )}
-                {!cod && (
-                  <T>
-                    {online
-                      ? t(
-                          "Online payment via Razorpay",
-                          "रेज़रपे द्वारा ऑनलाइन भुगतान",
-                        )
-                      : t("Simulated prepaid order", "परीक्षण भुगतान")}
+                <View style={{ gap: 8 }}>
+                  <T style={s.fieldLabel}>
+                    {t("Payment method", "भुगतान का तरीका")}
                   </T>
+                  <Pressable
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: !cod }}
+                    onPress={() => select(false)}
+                    style={[
+                      s.card,
+                      {
+                        padding: 13,
+                        gap: 4,
+                        borderColor: !cod ? green : line,
+                        borderWidth: !cod ? 1.5 : 1,
+                        backgroundColor: !cod ? okBg : "#fffefa",
+                      },
+                    ]}
+                  >
+                    <View style={s.between}>
+                      <T style={s.price}>
+                        {online
+                          ? t("Pay online (UPI / Card)", "ऑनलाइन भुगतान (UPI / कार्ड)")
+                          : t("Simulated prepaid order", "परीक्षण भुगतान")}
+                      </T>
+                      <Badge tone="ok">{t("Recommended", "सर्वोत्तम")}</Badge>
+                    </View>
+                    <T style={s.small}>
+                      {online
+                        ? t(
+                            "Fastest dispatch · Secured by Razorpay",
+                            "सबसे तेज़ डिस्पैच · रेज़रपे द्वारा सुरक्षित",
+                          )
+                        : t("No real payment is charged.", "कोई असली भुगतान नहीं।")}
+                    </T>
+                  </Pressable>
+                  {eligible && (
+                    <Pressable
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: cod }}
+                      onPress={() => select(true)}
+                      style={[
+                        s.card,
+                        {
+                          padding: 13,
+                          gap: 4,
+                          borderColor: cod ? green : line,
+                          borderWidth: cod ? 1.5 : 1,
+                          backgroundColor: cod ? okBg : "#fffefa",
+                        },
+                      ]}
+                    >
+                      <T style={s.price}>
+                        {online
+                          ? t("Cash on delivery", "कैश ऑन डिलीवरी")
+                          : t("Cash on delivery · test", "कैश ऑन डिलीवरी · परीक्षण")}
+                      </T>
+                      <T style={s.small}>
+                        {t(
+                          "Pay cash when your parcel arrives. Subject to confirmation.",
+                          "पार्सल मिलने पर नकद भुगतान।",
+                        )}
+                      </T>
+                    </Pressable>
+                  )}
+                </View>
+                {online && c.whatsappAlerts && (
+                  <View style={s.between}>
+                    <T style={[s.small, { flex: 1 }]}>
+                      {t(
+                        "Send order updates on WhatsApp",
+                        "WhatsApp पर ऑर्डर अपडेट भेजें",
+                      )}
+                    </T>
+                    <Switch value={waOptIn} onValueChange={setWaOptIn} />
+                  </View>
                 )}
                 {online && (
                   <B alt={!accepted} onPress={() => setAccepted(!accepted)}>
@@ -230,7 +287,7 @@ export function Checkout({ ctx }) {
                   [
                     "address",
                     online
-                      ? t("Street address", "पता")
+                      ? t("Delivery street address", "डिलीवरी पता")
                       : t("Street, city and state", "पता, शहर और राज्य"),
                   ],
                   ...(online
@@ -380,10 +437,18 @@ export function Checkout({ ctx }) {
           <T>{t("Subtotal", "उप-योग")}</T>
           <T>{money(subtotal)}</T>
         </View>
-        <View style={s.between}>
-          <T>{t("Delivery", "डिलीवरी")}</T>
-          <T>{money(c.shipping)}</T>
-        </View>
+                <View style={s.between}>
+                  <T>{t("Delivery", "डिलीवरी")}</T>
+                  <T>{money(c.shipping)}</T>
+                </View>
+                {c.fulfilment.days > 0 && (
+                  <T style={s.small}>
+                    {t(
+                      `${c.fulfilment.days}-day return & exchange window after delivery.`,
+                      `डिलीवरी के बाद ${c.fulfilment.days} दिन की वापसी/बदलाव सुविधा।`,
+                    )}
+                  </T>
+                )}
         {(invalid || c.paused || (confirm && quote !== current)) && (
           <T style={s.link}>
             {t(
@@ -448,6 +513,7 @@ export function Checkout({ ctx }) {
                 lang: hi ? "hi" : "en",
                 shipping: c.shipping,
                 result: cod && eligible ? "cod" : "success",
+                whatsappOptIn: online && c.whatsappAlerts && waOptIn ? "yes" : "",
                 fromCart: true,
               });
               await finish({ ...result, requestId: reqId });

@@ -577,6 +577,31 @@ export function Detail({ ctx, p }) {
                     : "")}
           </T>
         )}
+        {(c.fulfilment.days > 0 || c.fulfilment.limit > 0 || c.mode !== "demo") && (
+          <View style={[s.card, { padding: 12, gap: 6 }]}>
+            {c.mode !== "demo" && (
+              <T style={s.small}>
+                {t("✓ Secure Razorpay payment (UPI, Card, Netbanking)", "✓ रेज़रपे सुरक्षित भुगतान")}
+              </T>
+            )}
+            {c.fulfilment.limit > 0 && (
+              <T style={s.small}>
+                {t(
+                  `✓ Cash on delivery available up to ${money(c.fulfilment.limit)}`,
+                  `✓ ${money(c.fulfilment.limit)} तक कैश ऑन डिलीवरी उपलब्ध`,
+                )}
+              </T>
+            )}
+            {c.fulfilment.days > 0 && (
+              <T style={s.small}>
+                {t(
+                  `✓ Easy ${c.fulfilment.days}-day return & exchange window`,
+                  `✓ ${c.fulfilment.days} दिन की आसान वापसी और बदलाव सुविधा`,
+                )}
+              </T>
+            )}
+          </View>
+        )}
         <T style={s.heading}>
           {t("Reviews", "समीक्षाएँ")} · {p.reviews.length}
         </T>
@@ -596,7 +621,13 @@ export function Detail({ ctx, p }) {
           disabled={!inStock(p, opt, bag) || c.paused}
           onPress={() => add(p, opt)}
         >
-          {t("Add to bag", "बैग में जोड़ें") + " · " + money(p.price * units(p, opt))}
+          {!inStock(p, opt, bag)
+            ? t("Out of stock", "स्टॉक खत्म")
+            : c.paused
+              ? t("Checkout paused", "चेकआउट रुका है")
+              : t("Add to bag", "बैग में जोड़ें") +
+                " · " +
+                money(p.price * units(p, opt))}
         </B>
       </View>
     </View>

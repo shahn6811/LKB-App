@@ -588,7 +588,51 @@ export function Receipt({ ctx, o }) {
           : t("Private test order", "निजी टेस्ट ऑर्डर")}
       </T>
       <T style={s.title}>{status[o.status] || o.status}</T>
-      <T selectable>{o.id}</T>
+      <T selectable style={s.small}>
+        #{o.id}
+      </T>
+      {["paid", "test-paid", "cod-review", "cod-due", "packed", "shipped", "delivered"].includes(
+        o.status,
+      ) && (
+        <View style={[s.row, { gap: 6 }]}>
+          {[
+            [t("Placed", "प्राप्त"), 0],
+            [t("Packed", "पैक"), 1],
+            [t("Shipped", "रवाना"), 2],
+            [t("Delivered", "डिलीवर"), 3],
+          ].map(([label, stepIdx]) => {
+            const current =
+              o.status === "delivered"
+                ? 3
+                : o.status === "shipped"
+                  ? 2
+                  : o.status === "packed"
+                    ? 1
+                    : 0;
+            const done = stepIdx <= current;
+            return (
+              <View key={label} style={{ flex: 1, gap: 4 }}>
+                <View
+                  style={{
+                    height: 4,
+                    borderRadius: 2,
+                    backgroundColor: done ? green : "#dedfd5",
+                  }}
+                />
+                <T
+                  style={{
+                    fontSize: 11,
+                    fontFamily: done ? "Bold" : "Sans",
+                    color: done ? green : "#53685e",
+                  }}
+                >
+                  {label}
+                </T>
+              </View>
+            );
+          })}
+        </View>
+      )}
       <View style={s.card}>
         {o.items?.map((l, i) => (
           <View key={i} style={s.between}>
@@ -626,6 +670,22 @@ export function Receipt({ ctx, o }) {
       <B alt onPress={() => track(o.id)}>
         {t("Refresh status", "स्थिति देखें")}
       </B>
+      {!user && (
+        <View style={s.card}>
+          <T style={s.price}>
+            {t("Save your details for next time", "अगली बार के लिए जानकारी सहेजें")}
+          </T>
+          <T style={s.small}>
+            {t(
+              "Sign in or create an account to track orders effortlessly and receive dispatch alerts.",
+              "ऑर्डर ट्रैक करने और डिस्पैच अलर्ट पाने के लिए लॉगिन करें या खाता बनाएँ।",
+            )}
+          </T>
+          <B alt onPress={() => go("Account")}>
+            {t("Create account / Sign in", "खाता बनाएँ / लॉगिन करें")}
+          </B>
+        </View>
+      )}
       {own &&
         (cancel || delivered) &&
         !own.cases.some((k) => ["open", "approved"].includes(k.state)) && (
