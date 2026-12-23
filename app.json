@@ -3,6 +3,12 @@
     "name": "Linen Khadi Bhandar",
     "slug": "lkb-customer",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/935cb56a-69b2-4eb3-b676-768415e43ff6"
+    },
     "scheme": "lkbshop",
     "orientation": "portrait",
     "icon": "./icon.png",
