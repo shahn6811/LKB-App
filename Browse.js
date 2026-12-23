@@ -7,6 +7,8 @@ import {
   FlatList,
   Modal,
   Platform,
+  Linking,
+  Share,
 } from "react-native";
 import {
   B,
@@ -22,6 +24,7 @@ import {
   cardBg,
   line,
   heroBorder,
+  okBg,
 } from "./ui";
 import { money, base, nameOf, inStock, units } from "./store";
 
@@ -201,6 +204,9 @@ export function Browse({ ctx, home, saved }) {
     .filter((p) => p && p.options.some((o) => inStock(p, o)))
     .slice(0, 6);
   const width = (w - 49) / 2;
+  const waNum = String(c.whatsapp || "").replace(/\D/g, "");
+  const hasShopBar =
+    home && (c.location || c.hours || c.phone || waNum || (c.features?.showMap && c.mapUrl));
   return (
     <FlatList
       style={{ flex: 1 }}
@@ -217,6 +223,22 @@ export function Browse({ ctx, home, saved }) {
         <View style={{ gap: 15, paddingVertical: 14 }}>
           {home ? (
             <>
+              {!!c.announcement && (
+                <View
+                  style={{
+                    backgroundColor: okBg,
+                    borderColor: line,
+                    borderWidth: 1,
+                    borderRadius: 12,
+                    paddingHorizontal: 14,
+                    paddingVertical: 9,
+                  }}
+                >
+                  <T style={[s.small, { color: green, fontFamily: "Bold" }]}>
+                    {c.announcement}
+                  </T>
+                </View>
+              )}
               <Cover ctx={ctx} products={picks} />
               <View style={s.row}>
                 {[
@@ -228,6 +250,54 @@ export function Browse({ ctx, home, saved }) {
                   </B>
                 ))}
               </View>
+              {hasShopBar && (
+                <View style={[s.card, { padding: 13, gap: 8 }]}>
+                  <View style={{ gap: 2 }}>
+                    <T style={s.label}>
+                      {t("Visit our shop", "हमारी दुकान पर आएँ")}
+                    </T>
+                    {!!c.location && <T style={s.price}>{c.location}</T>}
+                    {!!c.hours && <T style={s.small}>{c.hours}</T>}
+                  </View>
+                  <View style={s.wrap}>
+                    {!!c.phone && (
+                      <B
+                        alt
+                        style={s.chip}
+                        onPress={() =>
+                          Linking.openURL("tel:" + c.phone).catch(() => {})
+                        }
+                      >
+                        {t("Call shop", "कॉल करें")}
+                      </B>
+                    )}
+                    {!!waNum && (
+                      <B
+                        alt
+                        style={s.chip}
+                        onPress={() =>
+                          Linking.openURL("https://wa.me/" + waNum).catch(
+                            () => {},
+                          )
+                        }
+                      >
+                        WhatsApp
+                      </B>
+                    )}
+                    {!!(c.features?.showMap && c.mapUrl) && (
+                      <B
+                        alt
+                        style={s.chip}
+                        onPress={() =>
+                          Linking.openURL(c.mapUrl).catch(() => {})
+                        }
+                      >
+                        {t("Directions", "रास्ता देखें")}
+                      </B>
+                    )}
+                  </View>
+                </View>
+              )}
               <View style={s.between}>
                 <T style={s.heading}>{t("New arrivals", "नए उत्पाद")}</T>
                 <Pressable onPress={() => filter("")}>
@@ -553,6 +623,53 @@ export function Detail({ ctx, p }) {
         {[p.description, p.measurements, p.care].filter(Boolean).map((v, i) => (
           <T key={i}>{v}</T>
         ))}
+        <View style={s.row}>
+          {!!String(c.whatsapp || "").replace(/\D/g, "") && (
+            <B
+              alt
+              style={{ flex: 1, minHeight: 44 }}
+              onPress={() => {
+                const wa = String(c.whatsapp).replace(/\D/g, "");
+                const text =
+                  "Hello! I'd like to ask about " +
+                  nameOf(p, hi) +
+                  " (" +
+                  p.id +
+                  ", " +
+                  opt +
+                  (p.fabric ? " m" : "") +
+                  ", " +
+                  money(p.price) +
+                  (p.fabric ? "/m" : "") +
+                  ").";
+                Linking.openURL(
+                  "https://wa.me/" + wa + "?text=" + encodeURIComponent(text),
+                ).catch(() => {});
+              }}
+            >
+              {t("Ask on WhatsApp", "WhatsApp पर पूछें")}
+            </B>
+          )}
+          <B
+            alt
+            style={{ flex: 1, minHeight: 44 }}
+            onPress={() => {
+              Share.share({
+                message:
+                  nameOf(p, hi) +
+                  " (" +
+                  p.id +
+                  ") — " +
+                  money(p.price) +
+                  (p.fabric ? " / m" : "") +
+                  (c.brand ? "\n" + c.brand : "") +
+                  (c.location ? " · " + c.location : ""),
+              }).catch(() => {});
+            }}
+          >
+            {t("Share", "शेयर करें")}
+          </B>
+        </View>
         <Field
           title={t("Delivery PIN", "डिलीवरी पिन")}
           value={pin}

@@ -23,6 +23,8 @@ export function Checkout({ ctx }) {
       email: user?.email || "",
     })),
     [cod, select] = useState(false),
+    [pickup, setPickup] = useState(false),
+    [note, setNote] = useState(""),
     [waOptIn, setWaOptIn] = useState(true),
     [quote, setQuote] = useState(""),
     [confirm, review] = useState(false),
@@ -57,9 +59,11 @@ export function Checkout({ ctx }) {
     offer?.subtotal === subtotal && (offer.redeem || c.features.coupons)
       ? offer
       : null;
-  const total = subtotal + c.shipping - (deal?.discount || 0);
+  const ship = pickup ? 0 : c.shipping;
+  const total = subtotal + ship - (deal?.discount || 0);
   const current = JSON.stringify([
     c.version,
+    pickup,
     lines.map((l) => [l.id, l.option, l.qty, l.p?.price]),
     total,
   ]);
@@ -68,18 +72,20 @@ export function Checkout({ ctx }) {
     eligible =
       c.fulfilment.limit >= total &&
       c.fulfilment.limit > 0 &&
-      (!c.fulfilment.pins.length || c.fulfilment.pins.includes(address.pin)) &&
+      (pickup ||
+        !c.fulfilment.pins.length ||
+        c.fulfilment.pins.includes(address.pin)) &&
       (!online || !!user?.email);
   const ready =
     address.name?.trim() &&
-    address.address?.trim() &&
     /^[6-9]\d{9}$/.test(address.phone) &&
-    /^[1-9]\d{5}$/.test(address.pin) &&
-    (!c.pins.length || c.pins.includes(address.pin)) &&
+    (pickup ||
+      (address.address?.trim() &&
+        /^[1-9]\d{5}$/.test(address.pin) &&
+        (!c.pins.length || c.pins.includes(address.pin)))) &&
     (!online ||
-      (address.city?.trim() &&
-        address.state?.trim() &&
-        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.email?.trim() || "")));
+      (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.email?.trim() || "") &&
+        (pickup || (address.city?.trim() && address.state?.trim()))));
   if (!bag.length)
     return (
       <View style={[s.center, { alignItems: "stretch" }]}>
@@ -157,10 +163,19 @@ export function Checkout({ ctx }) {
                   {address.name} · {address.phone}
                 </T>
                 <T>
-                  {[address.address, address.city, address.state, address.pin]
-                    .filter(Boolean)
-                    .join(", ")}
+                  {pickup
+                    ? t("Store pickup", "दुकान से लें") +
+                      (c.location ? " — " + c.location : "")
+                    : [address.address, address.city, address.state, address.pin]
+                        .filter(Boolean)
+                        .join(", ")}
                 </T>
+                {!!note.trim() && (
+                  <T style={s.small}>
+                    {t("Note: ", "नोट: ")}
+                    {note.trim()}
+                  </T>
+                )}
                 {online && !!address.email && <T>{address.email}</T>}
                 <B
                   alt
@@ -225,15 +240,24 @@ export function Checkout({ ctx }) {
                       ]}
                     >
                       <T style={s.price}>
-                        {online
-                          ? t("Cash on delivery", "कैश ऑन डिलीवरी")
-                          : t("Cash on delivery · test", "कैश ऑन डिलीवरी · परीक्षण")}
+                        {pickup
+                          ? online
+                            ? t("Pay at shop counter", "दुकान पर भुगतान")
+                            : t("Pay at counter · test", "दुकान पर भुगतान · परीक्षण")
+                          : online
+                            ? t("Cash on delivery", "कैश ऑन डिलीवरी")
+                            : t("Cash on delivery · test", "कैश ऑन डिलीवरी · परीक्षण")}
                       </T>
                       <T style={s.small}>
-                        {t(
-                          "Pay cash when your parcel arrives. Subject to confirmation.",
-                          "पार्सल मिलने पर नकद भुगतान।",
-                        )}
+                        {pickup
+                          ? t(
+                              "Pay cash or UPI when you pick up your order.",
+                              "ऑर्डर लेते समय दुकान पर नकद या UPI भुगतान करें।",
+                            )
+                          : t(
+                              "Pay cash when your parcel arrives. Subject to confirmation.",
+                              "पार्सल मिलने पर नकद भुगतान।",
+                            )}
                       </T>
                     </Pressable>
                   )}
@@ -261,42 +285,86 @@ export function Checkout({ ctx }) {
               </>
             ) : (
               <>
-                {account?.addresses?.map((a) => (
+                <View style={s.row}>
                   <B
-                    alt
-                    key={a.id}
-                    onPress={() =>
-                      edit({
-                        ...a,
-                        email: address.email || user?.email || "",
-                        address: online
-                          ? a.address || ""
-                          : [a.address, a.city, a.state]
-                              .filter(Boolean)
-                              .join(", "),
-                      })
-                    }
+                    alt={pickup}
+                    selected={!pickup}
+                    style={{ flex: 1, minHeight: 44 }}
+                    onPress={() => setPickup(false)}
                   >
-                    {a.name + " · " + a.pin}
+                    {t("Home delivery", "होम डिलीवरी")}
                   </B>
-                ))}
+                  <B
+                    alt={!pickup}
+                    selected={pickup}
+                    style={{ flex: 1, minHeight: 44 }}
+                    onPress={() => setPickup(true)}
+                  >
+                    {t("Store pickup · Free", "दुकान से लें · मुफ़्त")}
+                  </B>
+                </View>
+                {pickup && (
+                  <View
+                    style={{
+                      backgroundColor: okBg,
+                      borderRadius: 12,
+                      padding: 12,
+                      gap: 2,
+                    }}
+                  >
+                    <T style={[s.small, { color: green, fontFamily: "Bold" }]}>
+                      {c.location || c.brand}
+                    </T>
+                    {!!c.hours && <T style={s.small}>{c.hours}</T>}
+                    <T style={s.small}>
+                      {t(
+                        "No delivery charge. We'll notify you when your order is ready at the counter.",
+                        "कोई डिलीवरी शुल्क नहीं। ऑर्डर तैयार होने पर हम बताएँगे।",
+                      )}
+                    </T>
+                  </View>
+                )}
+                {!pickup &&
+                  account?.addresses?.map((a) => (
+                    <B
+                      alt
+                      key={a.id}
+                      onPress={() =>
+                        edit({
+                          ...a,
+                          email: address.email || user?.email || "",
+                          address: online
+                            ? a.address || ""
+                            : [a.address, a.city, a.state]
+                                .filter(Boolean)
+                                .join(", "),
+                        })
+                      }
+                    >
+                      {a.name + " · " + a.pin}
+                    </B>
+                  ))}
                 {[
                   ["name", t("Full name", "नाम")],
                   ["phone", t("Mobile number", "मोबाइल नंबर")],
                   ...(online ? [["email", t("Email", "ईमेल")]] : []),
-                  [
-                    "address",
-                    online
-                      ? t("Delivery street address", "डिलीवरी पता")
-                      : t("Street, city and state", "पता, शहर और राज्य"),
-                  ],
-                  ...(online
+                  ...(!pickup
                     ? [
-                        ["city", t("City", "शहर")],
-                        ["state", t("State", "राज्य")],
+                        [
+                          "address",
+                          online
+                            ? t("Delivery street address", "डिलीवरी पता")
+                            : t("Street, city and state", "पता, शहर और राज्य"),
+                        ],
+                        ...(online
+                          ? [
+                              ["city", t("City", "शहर")],
+                              ["state", t("State", "राज्य")],
+                            ]
+                          : []),
+                        ["pin", t("PIN code", "पिन कोड")],
                       ]
                     : []),
-                  ["pin", t("PIN code", "पिन कोड")],
                 ].map(([key, label]) => (
                   <Field
                     key={key}
@@ -341,7 +409,7 @@ export function Checkout({ ctx }) {
                       {t("Enter a valid email address.", "सही ईमेल पता डालें।")}
                     </T>
                   )}
-                {!!address.pin && address.pin.length === 6 && (
+                {!pickup && !!address.pin && address.pin.length === 6 && (
                   <T style={s.small}>
                     {!c.pins.length
                       ? online
@@ -352,6 +420,16 @@ export function Checkout({ ctx }) {
                         : t("Outside delivery area", "सेवा उपलब्ध नहीं")}
                   </T>
                 )}
+                <Field
+                  title={t("Order note (optional)", "ऑर्डर नोट (वैकल्पिक)")}
+                  placeholder={t(
+                    "e.g., cut into 2 pieces of 2.5 m",
+                    "जैसे: 2.5 मीटर के 2 टुकड़े काट दें",
+                  )}
+                  value={note}
+                  maxLength={200}
+                  onChangeText={setNote}
+                />
               </>
             )}
           </View>
@@ -438,8 +516,8 @@ export function Checkout({ ctx }) {
           <T>{money(subtotal)}</T>
         </View>
                 <View style={s.between}>
-                  <T>{t("Delivery", "डिलीवरी")}</T>
-                  <T>{money(c.shipping)}</T>
+                  <T>{pickup ? t("Store pickup", "दुकान से लें") : t("Delivery", "डिलीवरी")}</T>
+                  <T>{pickup ? t("Free", "मुफ़्त") : money(c.shipping)}</T>
                 </View>
                 {c.fulfilment.days > 0 && (
                   <T style={s.small}>
@@ -487,14 +565,16 @@ export function Checkout({ ctx }) {
               if (online && !requestId) setRequestId(reqId);
               const result = await api("orders", {
                 name: address.name.trim(),
-                address: address.address.trim(),
+                address: pickup ? "" : address.address.trim(),
                 phone: address.phone,
-                pin: address.pin,
+                pin: pickup ? "" : address.pin,
+                pickup,
+                ...(note.trim() ? { note: note.trim() } : {}),
                 ...(online
                   ? {
                       email: address.email.trim(),
-                      city: address.city.trim(),
-                      state: address.state.trim(),
+                      city: pickup ? "" : address.city.trim(),
+                      state: pickup ? "" : address.state.trim(),
                       requestId: reqId,
                       termsVersion: c.version,
                       acceptTerms: accepted ? "yes" : "no",
@@ -511,7 +591,7 @@ export function Checkout({ ctx }) {
                 redeem: !!deal?.redeem,
                 accountId: user?.id || null,
                 lang: hi ? "hi" : "en",
-                shipping: c.shipping,
+                shipping: ship,
                 result: cod && eligible ? "cod" : "success",
                 whatsappOptIn: online && c.whatsappAlerts && waOptIn ? "yes" : "",
                 fromCart: true,

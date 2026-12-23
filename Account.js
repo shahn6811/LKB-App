@@ -481,12 +481,17 @@ export function Account({ ctx }) {
                     {money(o.total)}
                   </T>
                   <Badge tone={statusTone(o.status)}>
-                    {status[o.status] || o.status}
+                    {o.pickup && o.status === "shipped"
+                      ? t("Ready for pickup", "पिकअप के लिए तैयार")
+                      : o.pickup && o.status === "delivered"
+                        ? t("Picked up", "ले लिया गया")
+                        : status[o.status] || o.status}
                   </Badge>
                 </View>
                 <T style={s.small}>
                   {o.id.slice(0, 8)} ·{" "}
                   {new Date(o.date).toLocaleDateString("en-IN")}
+                  {o.pickup ? " · " + t("Pickup", "पिकअप") : ""}
                 </T>
                 {o.cases.map((x, i) => (
                   <T key={i}>
@@ -548,8 +553,13 @@ export function Account({ ctx }) {
       )}
       <T style={s.heading}>{t("Visit our shop", "हमारी दुकान")}</T>
       <T>{c.location}</T>
+      {!!c.hours && <T style={s.small}>{c.hours}</T>}
       {[
         [c.phone, "tel:" + c.phone],
+        [
+          String(c.whatsapp || "").replace(/\D/g, "") && "WhatsApp",
+          "https://wa.me/" + String(c.whatsapp || "").replace(/\D/g, ""),
+        ],
         [c.supportEmail, "mailto:" + c.supportEmail],
         [c.features.showMap && c.mapUrl && "Google Maps", c.mapUrl],
       ].map(([label, url]) =>
@@ -587,7 +597,13 @@ export function Receipt({ ctx, o }) {
           ? t("Order", "ऑर्डर")
           : t("Private test order", "निजी टेस्ट ऑर्डर")}
       </T>
-      <T style={s.title}>{status[o.status] || o.status}</T>
+      <T style={s.title}>
+        {o.pickup && o.status === "shipped"
+          ? t("Ready for pickup", "पिकअप के लिए तैयार")
+          : o.pickup && o.status === "delivered"
+            ? t("Picked up", "ले लिया गया")
+            : status[o.status] || o.status}
+      </T>
       <T selectable style={s.small}>
         #{o.id}
       </T>
@@ -595,12 +611,20 @@ export function Receipt({ ctx, o }) {
         o.status,
       ) && (
         <View style={[s.row, { gap: 6 }]}>
-          {[
-            [t("Placed", "प्राप्त"), 0],
-            [t("Packed", "पैक"), 1],
-            [t("Shipped", "रवाना"), 2],
-            [t("Delivered", "डिलीवर"), 3],
-          ].map(([label, stepIdx]) => {
+          {(o.pickup
+            ? [
+                [t("Placed", "प्राप्त"), 0],
+                [t("Packed", "पैक"), 1],
+                [t("Ready", "तैयार"), 2],
+                [t("Picked up", "ले लिया"), 3],
+              ]
+            : [
+                [t("Placed", "प्राप्त"), 0],
+                [t("Packed", "पैक"), 1],
+                [t("Shipped", "रवाना"), 2],
+                [t("Delivered", "डिलीवर"), 3],
+              ]
+          ).map(([label, stepIdx]) => {
             const current =
               o.status === "delivered"
                 ? 3
@@ -646,7 +670,25 @@ export function Receipt({ ctx, o }) {
         <T style={s.price}>
           {t("Total", "कुल")} · {money(o.total)}
         </T>
+        {o.pickup && (
+          <T style={s.small}>
+            {t("Store pickup", "दुकान से लें")}
+            {c?.location ? " — " + c.location : ""}
+            {c?.hours ? " · " + c.hours : ""}
+          </T>
+        )}
+        {!!o.note && (
+          <T style={s.small}>
+            {t("Note: ", "नोट: ")}
+            {o.note}
+          </T>
+        )}
         {!!o.tracking && <T>{o.tracking}</T>}
+        {o.pickup && !!(c?.features?.showMap && c?.mapUrl) && (
+          <B alt onPress={() => run(() => Linking.openURL(c.mapUrl))}>
+            {t("Directions to shop", "दुकान का रास्ता")}
+          </B>
+        )}
         {c?.mode === "demo" && (
           <T>
             {t("No real payment or shipment.", "कोई असली भुगतान या डिलीवरी नहीं।")}
