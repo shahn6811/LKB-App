@@ -80,7 +80,7 @@ function Store() {
     try {
       await fn();
     } catch (e) {
-      warn(e.message || "Check Tailscale and try again");
+      warn(e.message || "Check your connection and try again");
     } finally {
       wait(false);
       lock.current = false;
@@ -112,9 +112,9 @@ function Store() {
   const refresh = () =>
     run(async () => {
       const d = await api("storefront");
-      if (d.settings.mode !== "demo") {
+      if (!["demo", "test", "live"].includes(d.settings.mode)) {
         setData(null);
-        throw Error("Private test store required");
+        throw Error("Unexpected store mode: " + d.settings.mode);
       }
       await update(await api("member", { action: "session" }));
       setData(d);
@@ -124,20 +124,23 @@ function Store() {
     Storage.getItem("saved.guest").then((x) => setGuest(JSON.parse(x || "[]")));
     refresh();
   }, []);
+  const stateRef = useRef({});
+  stateRef.current = { screen, busy, back, refresh };
   useEffect(() => {
     const a = AppState.addEventListener("change", (x) => {
-      if (x === "active") refresh();
+      if (x === "active") stateRef.current.refresh();
     });
     const b = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (screen === "Home") return false;
-      if (!busy) back();
+      const cur = stateRef.current;
+      if (cur.screen === "Home") return false;
+      if (!cur.busy) cur.back();
       return true;
     });
     return () => {
       a.remove();
       b.remove();
     };
-  });
+  }, []);
   const act = async (action, fields = {}) =>
     update(
       await api("member", { ...fields, action }),
@@ -177,7 +180,12 @@ function Store() {
   async function finish(result) {
     setBag([]);
     Storage.setItem(key(user), "[]");
-    show({ ...result, status: result.cod ? "cod-due" : "test-paid" });
+    show({
+      ...result,
+      status:
+        result.status ||
+        (result.cod ? "cod-due" : c?.mode === "demo" ? "test-paid" : "paid"),
+    });
     go("Receipt");
     try {
       show({ id: result.id, ...(await api("status/" + result.id)) });

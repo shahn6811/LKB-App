@@ -1,9 +1,14 @@
 import { Platform } from "react-native";
 export const base =
-  Platform.OS === "web" ? "" : process.env.EXPO_PUBLIC_STORE_URL;
+  Platform.OS === "web"
+    ? ""
+    : (process.env.EXPO_PUBLIC_STORE_URL || "").replace(/\/+$/, "");
 export async function api(path, data) {
+  if (Platform.OS !== "web" && !base) {
+    throw Error("Missing EXPO_PUBLIC_STORE_URL in this build.");
+  }
   const controller = new AbortController(),
-    timer = setTimeout(() => controller.abort(), 20000);
+    timer = setTimeout(() => controller.abort(), 75000);
   try {
     const response = await fetch(base + "/api/" + path, {
       credentials: "include",
@@ -15,16 +20,24 @@ export async function api(path, data) {
       body: data ? JSON.stringify(data) : undefined,
       signal: controller.signal,
     });
-    const value = await response.json().catch(() => {
+    const value = await response.json().catch((e) => {
+      if (controller.signal.aborted) throw e;
       throw Error(
         response.status === 404
           ? "Check your order ID."
-          : "Store unavailable. Check Tailscale and the Windows preview.",
+          : "Store unavailable. Check your connection or try again in a moment.",
       );
     });
     if (!response.ok || value.error)
       throw Error(value.error || "Request failed");
     return value;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw Error(
+        "Request timed out. The server may still be waking up—try again.",
+      );
+    }
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -50,10 +63,13 @@ export const nameOf = (p, hi) =>
 export const status = {
   delivered: "Delivered",
   "cod-due": "Cash on delivery",
+  "cod-review": "COD under review",
   "test-paid": "Test order placed",
   packed: "Packed",
   shipped: "Shipped",
   cancelled: "Cancelled",
+  refunded: "Refunded",
   "test-refunded": "Refunded",
+  "refund-review": "Refund review",
   paid: "Paid",
 };

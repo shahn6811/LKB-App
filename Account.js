@@ -262,7 +262,9 @@ export function Receipt({ ctx, o }) {
     [review, write] = useState(""),
     [target, pick] = useState(null);
   const own = account?.orders?.find((x) => x.id === o.id),
-    cancel = ["test-paid", "packed", "cod-due"].includes(o.status),
+    cancel = ["paid", "test-paid", "packed", "cod-due", "cod-review"].includes(
+      o.status,
+    ),
     delivered = o.status === "delivered";
   return (
     <ScrollView
